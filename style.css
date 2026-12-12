@@ -1,171 +1,173 @@
-/**
- * ============================================================================
- * SR Kit (Stroke Rehabilitation Kit) - Custom Styles & Micro-interactions
- * Tema: Modern Medical Clean UI (Clean slate, Cyan/Teal accents, Deep Navy)
- * ============================================================================
- */
-
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --primary-blue: #0284c7;
-  --primary-dark: #0f172a;
-  --accent-teal: #0d9488;
-  --bg-soft: #f8fafc;
+  --bg-canvas: #f6f7f4;
+  --bg-paper: #ffffff;
+  --bg-tint: #ebf1ee;
+  --ink-primary: #132026;
+  --ink-muted: #475569;
+  --brand-teal: #0f5c59;
+  --brand-teal-deep: #0c4a47;
+  --accent-amber: #b45309;
+  --sem-rose: #be123c;
+  --border-control: #76857d;
+  --border-hairline: #d8dfd9;
 }
 
 [v-cloak] {
   display: none !important;
 }
 
+html {
+  font-size: 16px;
+}
+
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: #f1f5f9;
-  color: #1e293b;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Glassmorphism Classes */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+/* Focus outline stays crisp across keyboard Tab flow (WCAG 1.4.11 >= 3:1) */
+:focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 2px;
 }
 
-.glass-nav {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+.on-dark :focus-visible,
+.on-dark:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
 
-.glass-card {
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+.font-mono-num {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-.glass-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px -4px rgba(15, 23, 42, 0.08);
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+.fluid-h1 {
+  font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.75rem);
+  line-height: 1.2;
 }
 
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-  border-radius: 9999px;
+.fluid-h2 {
+  font-size: clamp(1.125rem, 1rem + 0.6vw, 1.5rem);
+  line-height: 1.25;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
+.fluid-kpi {
+  font-size: clamp(1.625rem, 1.3rem + 1.1vw, 2.125rem);
+  line-height: 1.1;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+/* Grounded clinical sheets instead of floating frosted cards */
+.clinical-sheet {
+  background-color: var(--bg-paper);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
 }
 
-/* Pulse animation for active sensors/status */
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.85;
-  }
-  50% {
-    transform: scale(1.15);
-    opacity: 0.45;
-  }
-  100% {
-    transform: scale(0.95);
-    opacity: 0.85;
-  }
+.clinical-sheet-tint {
+  background-color: var(--bg-tint);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
 }
 
-.pulse-dot {
-  animation: pulse-ring 2s infinite ease-in-out;
+.clinical-input {
+  min-height: 44px;
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-/* Modal Backdrop & Animations */
+.clinical-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.85;
+}
+
+.clinical-input:focus {
+  border-color: var(--brand-teal);
+}
+
+.clinical-btn {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.clinical-chip-btn {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.header-bar {
+  background-color: var(--bg-paper);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+/* Modal & toast transitions obey MOTION 1 (calm, minimal displacement) */
 .modal-enter-active,
 .modal-leave-active {
-  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
 .modal-enter-from,
 .modal-leave-to {
   opacity: 0;
-  transform: scale(0.97) translateY(8px);
+  transform: translateY(4px);
 }
 
-/* Toast Notification Animation */
 .toast-slide-enter-active,
 .toast-slide-leave-active {
-  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.toast-slide-enter-from {
-  opacity: 0;
-  transform: translateY(-20px) scale(0.9);
-}
-
+.toast-slide-enter-from,
 .toast-slide-leave-to {
   opacity: 0;
-  transform: translateY(-10px) scale(0.95);
+  transform: translateY(-8px);
 }
 
-/* Gradient Highlights */
-.medical-gradient {
-  background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
-}
-
-/* Subtle valid RGBA dot grid pattern */
-.hero-pattern {
-  background-color: #f8fafc;
-  background-image:
-    radial-gradient(rgba(2, 132, 199, 0.14) 1px, transparent 1px),
-    radial-gradient(rgba(13, 148, 136, 0.12) 1px, #f8fafc 1px);
-  background-size: 28px 28px;
-  background-position: 0 0, 14px 14px;
-}
-
-/* Chart Canvas Container (extra bottom room for mobile X-axis ticks) */
 .chart-container {
   position: relative;
   width: 100%;
-  height: 305px;
+  height: 295px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
   .chart-container {
-    height: 335px;
+    height: 340px;
   }
 }
 
-/* Custom Table Row Transitions */
 tbody tr {
-  transition: background-color 0.15s ease-in-out;
+  transition: background-color 0.12s ease;
 }
 
-/* Print Styling untuk Laporan Rekap Pasien */
+/* Print sheet styles keep dark ink on clean paper without interactive controls */
 @media print {
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #132026 !important;
   }
   .no-print {
     display: none !important;
   }
-  .print-only {
-    display: block !important;
+  .clinical-sheet,
+  .clinical-sheet-tint {
+    border-color: #cbd5e1 !important;
   }
   .print-modal-root {
     position: static !important;
@@ -176,7 +178,7 @@ tbody tr {
   }
   .print-modal-card {
     box-shadow: none !important;
-    border: none !important;
+    border: 1px solid #cbd5e1 !important;
     max-height: none !important;
     overflow: visible !important;
     max-width: 100% !important;

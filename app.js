@@ -1,39 +1,38 @@
-/**
- * ============================================================================
- * SR Kit (Stroke Rehabilitation Kit) - Vue 3 Application Logic
- * ============================================================================
- * Fitur Utama:
- * - Role-Based Portal: Perawat/Dokter (semua pasien + QR + edit + catatan)
- *   vs Pasien (hanya data & grafik latihan pribadinya)
- * - QR Code Deep-Link (?p=PST-001) dari Station Mega ke halaman login/portal
- * - Grafik Chart.js Dual Axis (Durasi Aktif vs Capaian ROM %) + Breakdown 5 Gerakan Alat
- */
+// Vue 3 frontend state, role portals, chart formatting, and modal focus handling.
 
 const { createApp, ref, reactive, computed, onMounted, onUnmounted, nextTick } = Vue;
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(', ');
+
 const app = createApp({
   setup() {
-    // -------------------------------------------------------------------------
-    // 1. STATE DASAR, AUTENTIKASI & QR DEEP-LINK
-    // -------------------------------------------------------------------------
-    const currentView = ref('login'); // 'login' | 'dashboard' | 'patient-portal'
+    const currentView = ref('login');
     const currentUser = ref(null);
-    const loginRoleTab = ref('pasien'); // 'pasien' | 'medis'
+    const loginRoleTab = ref('pasien');
     const qrTargetPatientId = ref('');
 
     const isLoading = ref(false);
+    const isLogsLoading = ref(false);
     const isSubmittingLog = ref(false);
     const isSubmittingPatient = ref(false);
     const isUpdatingPatient = ref(false);
+
+    const loginError = ref('');
+    const portalError = ref('');
+    const dashboardError = ref('');
 
     const loginForm = reactive({
       identifier: '',
       password: ''
     });
 
-    // -------------------------------------------------------------------------
-    // 2. STATE DATA PASIEN, RIWAYAT ALAT & MODAL
-    // -------------------------------------------------------------------------
     const patients = ref([]);
     const selectedPatient = ref(null);
     const dailyLogs = ref([]);
@@ -48,11 +47,11 @@ const app = createApp({
     const qrPortalUrl = ref('');
     const qrSvgMarkup = ref('');
 
-    // Filter & Pencarian (khusus Perawat/Dokter)
     const searchQuery = ref('');
     const filterCategory = ref('Semua');
+    const chartRange = ref('7');
+    const visibleLogLimit = ref(10);
 
-    // Form Rekap Harian Klinis (Perawat/Dokter)
     const todayStr = new Date().toISOString().split('T')[0];
     const logForm = reactive({
       date: todayStr,
@@ -62,7 +61,6 @@ const app = createApp({
       notes: ''
     });
 
-    // Form Pasien Baru
     const patientForm = reactive({
       name: '',
       age: 55,
@@ -74,7 +72,6 @@ const app = createApp({
       patientPin: '123456'
     });
 
-    // Form Edit Profil Pasien
     const editPatientForm = reactive({
       id: '',
       name: '',
@@ -86,7 +83,6 @@ const app = createApp({
       targetRom: 85
     });
 
-    // Konfigurasi Google Apps Script Endpoint
     const gasEndpointInput = ref(window.srKitApi.getEndpointUrl());
     const gasApiKeyInput = ref(window.srKitApi.getApiKey());
     const targetSheetUrl = ref(window.srKitApi.getTargetSpreadsheetUrl());
@@ -94,8 +90,8 @@ const app = createApp({
     const connectionTestLoading = ref(false);
     const initDbLoading = ref(false);
     let modalRefreshTimer = null;
+    let lastFocusedElement = null;
 
-    // Toast Notifications
     const toasts = ref([]);
     let toastIdCounter = 0;
 
@@ -111,16 +107,31 @@ const app = createApp({
       return !!currentUser.value && String(currentUser.value.role || '').trim().toLowerCase() === 'pasien';
     });
 
-    // -------------------------------------------------------------------------
-    // 3. CHART.JS DUAL-AXIS & QR RENDERER
-    // -------------------------------------------------------------------------
-    let chartInstance = null;
-
-    function destroyChart() {
-      if (chartInstance) {
-        chartInstance.destroy();
-        chartInstance = null;
+    function getInitials(name) {
+      const words = String(name || 'SR').trim().split(/\s+/).filter(Boolean);
+      if (words.length >= 2) {
+        return (words[0][0] + words[1][0]).toUpperCase();
       }
+      return String(words[0] || 'SR').slice(0, 2).toUpperCase();
+    }
+
+    function formatLocalTime(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    function formatShortDate(dateVal) {
+      const cleanDate = String(dateVal || '').split('T')[0];
+      const parts = cleanDate.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : cleanDate;
+    }
+
+    function formatFullDate(dateVal) {
+      const cleanDate = String(dateVal || '').split('T')[0];
+      const parts = cleanDate.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : cleanDate;
     }
 
     function formatShortSession(session) {
@@ -131,64 +142,113 @@ const app = createApp({
       return s;
     }
 
+    let chartInstance = null;
+
+    function destroyChart() {
+      if (chartInstance) {
+        chartInstance.destroy();
+        chartInstance = null;
+      }
+    }
+
+    function getDisplayedChartLogs() {
+      const all = [...dailyLogs.value];
+      if (chartRange.value === '14') return all.slice(-14);
+      if (chartRange.value === 'all') return all;
+      return all.slice(-7);
+    }
+
     function renderExerciseChart(canvasId = 'exerciseChartCanvas') {
       const canvas = document.getElementById(canvasId);
       if (!canvas) return;
 
       destroyChart();
 
-      const isNarrow = window.innerWidth < 520;
-      const displayLogs = [...dailyLogs.value].slice(-7);
+      const isNarrow = window.innerWidth < 560;
+      const displayLogs = getDisplayedChartLogs();
+      const targetRom = Number(selectedPatient.value?.targetRom) || 85;
 
-      const labels = displayLogs.map(l => {
-        const cleanDate = String(l.date || '').split('T')[0];
-        const parts = cleanDate.split('-');
-        const dateFormatted = parts.length === 3 ? `${parts[2]}/${parts[1]}` : cleanDate;
-        const sesLabel = isNarrow ? formatShortSession(l.session) : l.session;
-        return `${dateFormatted} (${sesLabel})`;
+      const dateCounts = {};
+      displayLogs.forEach(l => {
+        const key = String(l.date || '').split('T')[0];
+        dateCounts[key] = (dateCounts[key] || 0) + 1;
+      });
+      const singleDayOnly = Object.keys(dateCounts).length === 1 && displayLogs.length > 1;
+
+      const labels = displayLogs.map((l, idx) => {
+        const key = String(l.date || '').split('T')[0];
+        const shortDate = formatShortDate(key);
+        const timeStr = formatLocalTime(l.createdAt);
+        if (dateCounts[key] > 1) {
+          if (isNarrow && singleDayOnly) {
+            return timeStr || `#${idx + 1}`;
+          }
+          return timeStr ? [shortDate, timeStr] : [shortDate, `#${idx + 1}`];
+        }
+        return isNarrow ? [shortDate, formatShortSession(l.session)] : `${shortDate} (${l.session})`;
       });
 
       const durationData = displayLogs.map(l => Number(l.durationMinutes) || 0);
       const romData = displayLogs.map(l => Number(l.romPercentage) || 0);
+      const targetSeries = displayLogs.map(() => targetRom);
 
       const ctx = canvas.getContext('2d');
       chartInstance = new Chart(ctx, {
         data: {
-          labels: labels.length ? labels : ['Belum Ada Sesi Alat'],
+          labels: labels.length ? labels : ['Belum ada sesi'],
           datasets: [
             {
               type: 'bar',
-              label: 'Durasi Latihan (Menit)',
+              label: isNarrow ? 'Durasi (m)' : 'Durasi (Menit)',
               data: durationData.length ? durationData : [0],
-              backgroundColor: 'rgba(2, 132, 199, 0.78)',
-              hoverBackgroundColor: 'rgba(2, 132, 199, 0.95)',
-              borderRadius: 6,
-              barThickness: isNarrow ? 18 : 24,
-              yAxisID: 'yDuration'
+              backgroundColor: '#CBD5E1',
+              hoverBackgroundColor: '#94A3B8',
+              borderColor: '#64748B',
+              borderWidth: 1,
+              borderRadius: 4,
+              barThickness: isNarrow ? 16 : 24,
+              yAxisID: 'yDuration',
+              order: 3
             },
             {
               type: 'line',
-              label: 'Capaian ROM (%)',
+              label: isNarrow ? 'ROM %' : 'Capaian ROM (%)',
               data: romData.length ? romData : [0],
-              borderColor: '#0d9488',
-              backgroundColor: 'rgba(13, 148, 136, 0.12)',
-              borderWidth: 3,
-              pointBackgroundColor: '#ffffff',
-              pointBorderColor: '#0d9488',
+              borderColor: '#0F5C59',
+              backgroundColor: 'rgba(15, 92, 89, 0.08)',
+              borderWidth: 2.5,
+              pointBackgroundColor: '#FFFFFF',
+              pointBorderColor: '#0F5C59',
               pointBorderWidth: 2,
               pointRadius: isNarrow ? 4 : 5,
               pointHoverRadius: 7,
-              tension: 0.35,
+              tension: 0.25,
               fill: true,
-              yAxisID: 'yRom'
+              yAxisID: 'yRom',
+              order: 1
+            },
+            {
+              type: 'line',
+              label: isNarrow ? `Target ${targetRom}%` : `Target (${targetRom}%)`,
+              data: targetSeries.length ? targetSeries : [targetRom],
+              borderColor: '#B45309',
+              borderWidth: 1.75,
+              borderDash: [5, 4],
+              pointRadius: 0,
+              pointHoverRadius: 0,
+              fill: false,
+              yAxisID: 'yRom',
+              order: 2
             }
           ]
         },
         options: {
+          animation: false,
           responsive: true,
           maintainAspectRatio: false,
           layout: {
-            padding: { bottom: 6, left: 2, right: 2 }
+            // Extra top margin keeps 100% points and Y ticks clear of legend on 390px screens
+            padding: { top: 8, bottom: 4, left: 2, right: 2 }
           },
           interaction: {
             mode: 'index',
@@ -197,26 +257,40 @@ const app = createApp({
           plugins: {
             legend: {
               position: 'top',
+              align: isNarrow ? 'start' : 'center',
               labels: {
                 usePointStyle: true,
-                padding: isNarrow ? 10 : 16,
+                boxWidth: 8,
+                padding: isNarrow ? 8 : 16,
+                color: '#132026',
                 font: {
                   family: "'Plus Jakarta Sans', sans-serif",
-                  size: isNarrow ? 11 : 12,
+                  size: isNarrow ? 10.5 : 12,
                   weight: '600'
                 }
               }
             },
             tooltip: {
-              backgroundColor: '#0f172a',
-              titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 13, weight: '700' },
-              bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12 },
+              backgroundColor: '#132026',
+              titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
+              bodyFont: { family: "'IBM Plex Mono', monospace", size: 11 },
               padding: 12,
               cornerRadius: 8,
               callbacks: {
+                title(items) {
+                  const idx = items[0]?.dataIndex ?? 0;
+                  const log = displayLogs[idx];
+                  if (!log) return items[0]?.label || '';
+                  const t = formatLocalTime(log.createdAt);
+                  const datePart = formatFullDate(log.date);
+                  return t ? `${datePart} (${t}) · ${log.session}` : `${datePart} · ${log.session}`;
+                },
                 label(context) {
                   if (context.dataset.yAxisID === 'yDuration') {
                     return ` Durasi: ${context.parsed.y} Menit`;
+                  }
+                  if (context.dataset.label.startsWith('Target')) {
+                    return ` Target ROM: ${context.parsed.y}%`;
                   }
                   return ` Capaian ROM: ${context.parsed.y}%`;
                 }
@@ -227,10 +301,12 @@ const app = createApp({
             x: {
               grid: { display: false },
               ticks: {
-                maxRotation: isNarrow ? 25 : 0,
-                autoSkip: false,
+                color: '#475569',
+                maxRotation: 0,
+                autoSkip: isNarrow || displayLogs.length > 10,
+                maxTicksLimit: isNarrow ? 5 : 10,
                 font: {
-                  family: "'Plus Jakarta Sans', sans-serif",
+                  family: "'IBM Plex Mono', monospace",
                   size: isNarrow ? 10 : 11
                 }
               }
@@ -240,29 +316,36 @@ const app = createApp({
               position: 'left',
               title: {
                 display: true,
-                text: 'Durasi (Menit)',
-                color: '#0284c7',
+                text: 'Menit',
+                color: '#475569',
                 font: { weight: '600', size: 11 }
               },
               min: 0,
-              max: Math.max(45, Math.ceil((Math.max(...durationData, 30) + 10) / 10) * 10),
-              ticks: { stepSize: 10 }
+              max: Math.max(50, Math.ceil((Math.max(...durationData, 30) + 10) / 10) * 10),
+              ticks: {
+                color: '#475569',
+                stepSize: 10
+              },
+              grid: {
+                color: '#E2E8E2'
+              }
             },
             yRom: {
               type: 'linear',
               position: 'right',
               title: {
                 display: true,
-                text: 'Capaian ROM (%)',
-                color: '#0d9488',
+                text: 'ROM %',
+                color: '#0F5C59',
                 font: { weight: '600', size: 11 }
               },
               min: 0,
-              max: 100,
+              max: 110,
               ticks: {
+                color: '#0F5C59',
                 stepSize: 20,
                 callback(val) {
-                  return val + '%';
+                  return val <= 100 ? val + '%' : '';
                 }
               },
               grid: {
@@ -274,10 +357,43 @@ const app = createApp({
       });
     }
 
+    function setChartRange(range) {
+      chartRange.value = range;
+      const targetCanvas = isPatientRole.value ? 'patientPortalChartCanvas' : 'exerciseChartCanvas';
+      nextTick(() => renderExerciseChart(targetCanvas));
+    }
+
     function buildPortalUrl(patientId) {
       const origin = window.location.origin;
       const path = window.location.pathname === '/index.html' ? '/' : window.location.pathname;
       return `${origin}${path}?p=${encodeURIComponent(patientId)}`;
+    }
+
+    function rememberFocusAndMoveTo(dialogId) {
+      if (!lastFocusedElement && document.activeElement instanceof HTMLElement) {
+        lastFocusedElement = document.activeElement;
+      }
+      nextTick(() => {
+        const dialog = document.getElementById(dialogId);
+        if (!dialog) return;
+        const focusable = dialog.querySelectorAll(FOCUSABLE_SELECTOR);
+        if (focusable.length) {
+          focusable[0].focus();
+        }
+      });
+    }
+
+    function restoreFocusIfNoModal() {
+      const anyOpen = isPatientModalOpen.value ||
+        isAddPatientModalOpen.value ||
+        isEditPatientModalOpen.value ||
+        isQrModalOpen.value ||
+        isConfigModalOpen.value;
+      if (!anyOpen && lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+        const target = lastFocusedElement;
+        lastFocusedElement = null;
+        nextTick(() => target.focus());
+      }
     }
 
     function openQrModal(patient) {
@@ -295,22 +411,25 @@ const app = createApp({
         qrSvgMarkup.value = '';
       }
       isQrModalOpen.value = true;
+      rememberFocusAndMoveTo('qr-modal-dialog');
+    }
+
+    function closeQrModal() {
+      isQrModalOpen.value = false;
+      restoreFocusIfNoModal();
     }
 
     function copyQrUrl() {
       if (!qrPortalUrl.value) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(qrPortalUrl.value).then(() => {
-          showToast('Link portal pasien disalin!', 'success');
+          showToast('Tautan portal pasien disalin.', 'success');
         }).catch(() => {
           showToast(qrPortalUrl.value, 'info');
         });
       }
     }
 
-    // -------------------------------------------------------------------------
-    // 4. COMPUTED PROPERTIES & HARDWARE PARSING
-    // -------------------------------------------------------------------------
     const totalPatientsCount = computed(() => patients.value.length);
     const countRingan = computed(() => patients.value.filter(p => p.strokeCategory === 'Ringan').length);
     const countSedang = computed(() => patients.value.filter(p => p.strokeCategory === 'Sedang').length);
@@ -343,6 +462,14 @@ const app = createApp({
       return dailyLogs.value.reduce((acc, log) => acc + (Number(log.durationMinutes) || 0), 0);
     });
 
+    const targetGapText = computed(() => {
+      const target = Number(selectedPatient.value?.targetRom) || 85;
+      const avg = averageRom.value;
+      if (!dailyLogs.value.length) return `Target terapis ${target}%`;
+      if (avg >= target) return `Melampaui target ${target}% (+${avg - target}%)`;
+      return `Kurang ${target - avg}% dari target ${target}%`;
+    });
+
     const latestHardwareSession = computed(() => {
       if (!dailyLogs.value.length) return null;
       for (let i = dailyLogs.value.length - 1; i >= 0; i--) {
@@ -355,8 +482,71 @@ const app = createApp({
       return null;
     });
 
+    const latestMovementAxes = computed(() => {
+      const session = latestHardwareSession.value;
+      if (!session) return [];
+      const hw = session.hw;
+      return [
+        { key: 'fleksi', label: 'Fleksi', reps: hw.fleksiReps },
+        { key: 'ekstensi', label: 'Ekstensi', reps: hw.ekstensiReps },
+        { key: 'abduksi', label: 'Abduksi', reps: hw.abduksiReps },
+        { key: 'aduksi', label: 'Aduksi', reps: hw.aduksiReps },
+        { key: 'rotasi', label: 'Rotasi', reps: hw.rotasiReps }
+      ];
+    });
+
+    const maxAxisReps = computed(() => {
+      if (!latestMovementAxes.value.length) return 10;
+      return Math.max(10, ...latestMovementAxes.value.map(a => a.reps));
+    });
+
+    const orderedDailyLogs = computed(() => {
+      return [...dailyLogs.value].reverse();
+    });
+
+    const displayedDailyLogs = computed(() => {
+      return orderedDailyLogs.value.slice(0, visibleLogLimit.value);
+    });
+
+    function showMoreLogs() {
+      visibleLogLimit.value = Math.min(orderedDailyLogs.value.length, visibleLogLimit.value + 10);
+    }
+
+    function showAllLogs() {
+      visibleLogLimit.value = orderedDailyLogs.value.length;
+    }
+
+    function collapseLogs() {
+      visibleLogLimit.value = 10;
+    }
+
     function parseLogHw(log) {
       return window.srKitApi.parseHardwareMetrics(log);
+    }
+
+    function formatConciseSummary(log) {
+      const hw = window.srKitApi.parseHardwareMetrics(log);
+      if (hw.isHardware) {
+        const parts = [
+          `F:${hw.fleksiReps}`,
+          `E:${hw.ekstensiReps}`,
+          `Ab:${hw.abduksiReps}`,
+          `Ad:${hw.aduksiReps}`,
+          `R:${hw.rotasiReps}`
+        ].join('  ');
+        const bat = hw.watchBattery !== null ? `Baterai ${hw.watchBattery}%` : '';
+        return {
+          isHardware: true,
+          axesText: parts,
+          peakText: `Puncak ${hw.peakRomDeg || 0}°`,
+          complianceText: `Patuh ${hw.complianceScore}%`,
+          batteryText: bat
+        };
+      }
+      return {
+        isHardware: false,
+        text: log.notes || 'Evaluasi klinis manual'
+      };
     }
 
     function clearRefreshTimer() {
@@ -366,17 +556,16 @@ const app = createApp({
       }
     }
 
-    // -------------------------------------------------------------------------
-    // 5. ACTION HANDLERS (LOGIN, ROLE PORTALS, CRUD)
-    // -------------------------------------------------------------------------
     function switchLoginRoleTab(tab) {
       loginRoleTab.value = tab;
+      loginError.value = '';
       if (tab === 'pasien' && qrTargetPatientId.value && !loginForm.identifier) {
         loginForm.identifier = qrTargetPatientId.value;
       }
     }
 
     function quickLogin(roleType) {
+      loginError.value = '';
       if (roleType === 'dokter') {
         loginRoleTab.value = 'medis';
         loginForm.identifier = 'dokter@srkit.med';
@@ -394,8 +583,9 @@ const app = createApp({
     }
 
     async function handleLogin() {
+      loginError.value = '';
       if (!loginForm.identifier.trim() || !loginForm.password) {
-        showToast('Harap isi ID Pasien / Email dan kata sandi.', 'warning');
+        loginError.value = 'Masukkan ID Pasien atau Email beserta kata sandi.';
         return;
       }
 
@@ -404,19 +594,20 @@ const app = createApp({
         const result = await window.srKitApi.login(loginForm.identifier, loginForm.password);
         if (result && result.success && result.user) {
           currentUser.value = result.user;
-          showToast(`Selamat datang, ${result.user.name}!`, 'success');
+          showToast(`Masuk sebagai ${result.user.name}.`, 'success');
           await enterAuthenticatedView();
         } else {
-          showToast((result && result.message) || 'Login gagal.', 'error');
+          loginError.value = (result && result.message) || 'ID Pasien, Email, atau kata sandi tidak cocok.';
         }
       } catch (err) {
-        showToast('Terjadi kesalahan saat memproses login.', 'error');
+        loginError.value = 'Gagal menghubungi server otentikasi. Periksa koneksi internet atau pengaturan API.';
       } finally {
         isLoading.value = false;
       }
     }
 
     async function enterAuthenticatedView() {
+      visibleLogLimit.value = 10;
       await loadPatients();
       if (isPatientRole.value) {
         currentView.value = 'patient-portal';
@@ -456,6 +647,9 @@ const app = createApp({
       isConfigModalOpen.value = false;
       selectedPatient.value = null;
       dailyLogs.value = [];
+      portalError.value = '';
+      dashboardError.value = '';
+      lastFocusedElement = null;
 
       await window.srKitApi.logout();
       currentUser.value = null;
@@ -467,6 +661,7 @@ const app = createApp({
 
     async function loadPatients() {
       isLoading.value = true;
+      dashboardError.value = '';
       try {
         patients.value = await window.srKitApi.getPatients();
       } catch (err) {
@@ -474,14 +669,16 @@ const app = createApp({
           await handleLogout(true);
           return;
         }
-        showToast(err.message || 'Gagal memuat data pasien.', 'error');
+        dashboardError.value = err.message || 'Gagal memuat daftar pasien dari Google Sheets.';
+        showToast(dashboardError.value, 'error');
       } finally {
         isLoading.value = false;
       }
     }
 
     async function loadDailyLogsForTarget(patientId, canvasId) {
-      isLoading.value = true;
+      isLogsLoading.value = true;
+      portalError.value = '';
       try {
         dailyLogs.value = await window.srKitApi.getDailyLogs(patientId);
         nextTick(() => {
@@ -492,10 +689,16 @@ const app = createApp({
           await handleLogout(true);
           return;
         }
-        showToast(err.message || 'Gagal memuat riwayat latihan.', 'error');
+        portalError.value = err.message || 'Gagal memuat riwayat sesi latihan dari server.';
+        showToast(portalError.value, 'error');
       } finally {
-        isLoading.value = false;
+        isLogsLoading.value = false;
       }
+    }
+
+    function retryPatientPortalLoad() {
+      if (!selectedPatient.value) return;
+      loadDailyLogsForTarget(selectedPatient.value.id, 'patientPortalChartCanvas');
     }
 
     function startAutoRefresh(canvasId) {
@@ -512,7 +715,9 @@ const app = createApp({
 
     async function openPatientDetail(patient) {
       selectedPatient.value = patient;
+      visibleLogLimit.value = 10;
       isPatientModalOpen.value = true;
+      rememberFocusAndMoveTo('patient-detail-dialog');
 
       logForm.date = new Date().toISOString().split('T')[0];
       logForm.durationMinutes = 20;
@@ -527,6 +732,10 @@ const app = createApp({
     async function refreshSelectedPatientLogs(silent = false, canvasId = null) {
       if (!selectedPatient.value) return;
       const targetCanvas = canvasId || (isPatientRole.value ? 'patientPortalChartCanvas' : 'exerciseChartCanvas');
+      if (!silent) {
+        isLogsLoading.value = true;
+      }
+      portalError.value = '';
       try {
         const logs = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
         dailyLogs.value = logs;
@@ -542,7 +751,12 @@ const app = createApp({
           return;
         }
         if (!silent) {
-          showToast('Gagal memuat ulang log dari server.', 'error');
+          portalError.value = 'Gagal memuat ulang data dari server. Periksa koneksi lalu coba lagi.';
+          showToast(portalError.value, 'error');
+        }
+      } finally {
+        if (!silent) {
+          isLogsLoading.value = false;
         }
       }
     }
@@ -550,15 +764,16 @@ const app = createApp({
     function closePatientDetail() {
       isPatientModalOpen.value = false;
       selectedPatient.value = null;
+      portalError.value = '';
       destroyChart();
       clearRefreshTimer();
+      restoreFocusIfNoModal();
     }
 
     async function submitDailyLog() {
-      if (!selectedPatient.value) return;
-      if (isPatientRole.value) return;
+      if (!selectedPatient.value || isPatientRole.value) return;
       if (!logForm.date || !logForm.durationMinutes) {
-        showToast('Tanggal dan durasi wajib diisi.', 'warning');
+        showToast('Tanggal dan durasi latihan wajib diisi.', 'warning');
         return;
       }
 
@@ -570,13 +785,12 @@ const app = createApp({
           durationMinutes: Number(logForm.durationMinutes),
           romPercentage: Number(logForm.romPercentage),
           session: logForm.session,
-          notes: logForm.notes || 'Evaluasi sesi latihan SR Kit oleh Tenaga Medis',
+          notes: logForm.notes || 'Evaluasi klinis tambahan oleh Tenaga Medis',
           recordedBy: currentUser.value ? currentUser.value.name : 'Tenaga Medis',
           source: 'Manual Medis'
         });
 
-        const updatedLogs = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
-        dailyLogs.value = updatedLogs;
+        dailyLogs.value = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
         nextTick(() => {
           renderExerciseChart('exerciseChartCanvas');
         });
@@ -600,11 +814,17 @@ const app = createApp({
       patientForm.targetRom = 85;
       patientForm.patientPin = '123456';
       isAddPatientModalOpen.value = true;
+      rememberFocusAndMoveTo('add-patient-dialog');
+    }
+
+    function closeAddPatientModal() {
+      isAddPatientModalOpen.value = false;
+      restoreFocusIfNoModal();
     }
 
     async function submitNewPatient() {
       if (!patientForm.name.trim()) {
-        showToast('Nama pasien wajib diisi.', 'warning');
+        showToast('Nama lengkap pasien wajib diisi.', 'warning');
         return;
       }
 
@@ -622,9 +842,9 @@ const app = createApp({
         });
 
         patients.value.push(newPatient);
-        isAddPatientModalOpen.value = false;
+        closeAddPatientModal();
         showToast(
-          `Pasien ${newPatient.id} (${newPatient.name}) terdaftar! Login Pasien: ${newPatient.id} / PIN ${newPatient.patientPin || '123456'}`,
+          `Pasien ${newPatient.id} (${newPatient.name}) terdaftar. PIN: ${newPatient.patientPin || '123456'}`,
           'success',
           5500
         );
@@ -647,6 +867,12 @@ const app = createApp({
       editPatientForm.exerciseStatus = target.exerciseStatus || 'Aktif';
       editPatientForm.targetRom = Number(target.targetRom) || 85;
       isEditPatientModalOpen.value = true;
+      rememberFocusAndMoveTo('edit-patient-dialog');
+    }
+
+    function closeEditPatientModal() {
+      isEditPatientModalOpen.value = false;
+      restoreFocusIfNoModal();
     }
 
     async function submitEditPatient() {
@@ -664,14 +890,25 @@ const app = createApp({
         }
         if (selectedPatient.value && String(selectedPatient.value.id) === String(updated.id)) {
           selectedPatient.value = updated;
+          nextTick(() => renderExerciseChart('exerciseChartCanvas'));
         }
-        isEditPatientModalOpen.value = false;
-        showToast(`Profil ${updated.name} berhasil diperbarui.`, 'success');
+        closeEditPatientModal();
+        showToast(`Profil ${updated.name} diperbarui.`, 'success');
       } catch (err) {
         showToast(err.message || 'Gagal memperbarui profil pasien.', 'error');
       } finally {
         isUpdatingPatient.value = false;
       }
+    }
+
+    function openConfigModal() {
+      isConfigModalOpen.value = true;
+      rememberFocusAndMoveTo('config-modal-dialog');
+    }
+
+    function closeConfigModal() {
+      isConfigModalOpen.value = false;
+      restoreFocusIfNoModal();
     }
 
     function resetTableFilters() {
@@ -682,10 +919,10 @@ const app = createApp({
     function saveGasConfig() {
       window.srKitApi.setEndpointUrl(gasEndpointInput.value, gasApiKeyInput.value);
       isLiveApi.value = window.srKitApi.isLiveMode();
-      isConfigModalOpen.value = false;
+      closeConfigModal();
       showToast(isLiveApi.value ? 'Endpoint Google Apps Script tersimpan.' : 'Mode demo lokal aktif.', 'info');
       if (currentView.value !== 'login') {
-        loadPatients();
+        enterAuthenticatedView();
       }
     }
 
@@ -697,11 +934,7 @@ const app = createApp({
       connectionTestLoading.value = true;
       const res = await window.srKitApi.testConnection(gasEndpointInput.value, gasApiKeyInput.value);
       connectionTestLoading.value = false;
-      if (res.success) {
-        showToast(res.message || 'Koneksi ke Google Apps Script berhasil!', 'success');
-      } else {
-        showToast(res.message, 'error', 5000);
-      }
+      showToast(res.message || 'Uji koneksi selesai.', res.success ? 'success' : 'error', 4800);
     }
 
     async function initGoogleSheetsDb() {
@@ -713,9 +946,9 @@ const app = createApp({
       const res = await window.srKitApi.initRemoteDatabase(gasEndpointInput.value, gasApiKeyInput.value);
       initDbLoading.value = false;
       if (res && res.success) {
-        showToast(res.message || 'Database Google Sheets siap digunakan!', 'success', 4500);
+        showToast(res.message || 'Struktur tabel Google Sheets siap.', 'success', 4500);
       } else {
-        showToast((res && (res.message || res.error)) || 'Gagal inisialisasi database.', 'error', 5000);
+        showToast((res && (res.message || res.error)) || 'Gagal memverifikasi tabel database.', 'error', 5000);
       }
     }
 
@@ -723,24 +956,45 @@ const app = createApp({
       window.print();
     }
 
+    function getActiveModalId() {
+      if (isQrModalOpen.value) return 'qr-modal-dialog';
+      if (isEditPatientModalOpen.value) return 'edit-patient-dialog';
+      if (isConfigModalOpen.value) return 'config-modal-dialog';
+      if (isAddPatientModalOpen.value) return 'add-patient-dialog';
+      if (isPatientModalOpen.value) return 'patient-detail-dialog';
+      return '';
+    }
+
     function handleGlobalKeydown(e) {
-      if (e.key !== 'Escape') return;
-      if (isQrModalOpen.value) {
-        isQrModalOpen.value = false;
-      } else if (isEditPatientModalOpen.value) {
-        isEditPatientModalOpen.value = false;
-      } else if (isConfigModalOpen.value) {
-        isConfigModalOpen.value = false;
-      } else if (isAddPatientModalOpen.value) {
-        isAddPatientModalOpen.value = false;
-      } else if (isPatientModalOpen.value) {
-        closePatientDetail();
+      const activeId = getActiveModalId();
+      if (!activeId) return;
+
+      if (e.key === 'Escape') {
+        if (activeId === 'qr-modal-dialog') closeQrModal();
+        else if (activeId === 'edit-patient-dialog') closeEditPatientModal();
+        else if (activeId === 'config-modal-dialog') closeConfigModal();
+        else if (activeId === 'add-patient-dialog') closeAddPatientModal();
+        else if (activeId === 'patient-detail-dialog') closePatientDetail();
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const dialog = document.getElementById(activeId);
+        if (!dialog) return;
+        const focusables = Array.from(dialog.querySelectorAll(FOCUSABLE_SELECTOR));
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     }
 
-    // -------------------------------------------------------------------------
-    // 6. LIFECYCLE HOOKS
-    // -------------------------------------------------------------------------
     onMounted(async () => {
       window.addEventListener('keydown', handleGlobalKeydown);
 
@@ -772,13 +1026,21 @@ const app = createApp({
       qrTargetPatientId,
       isPatientRole,
       isLoading,
+      isLogsLoading,
       isSubmittingLog,
       isSubmittingPatient,
       isUpdatingPatient,
+      loginError,
+      portalError,
+      dashboardError,
       loginForm,
       patients,
       selectedPatient,
       dailyLogs,
+      orderedDailyLogs,
+      displayedDailyLogs,
+      visibleLogLimit,
+      chartRange,
       isPatientModalOpen,
       isAddPatientModalOpen,
       isEditPatientModalOpen,
@@ -807,23 +1069,41 @@ const app = createApp({
       filteredPatients,
       averageRom,
       totalMinutesTrained,
+      targetGapText,
       latestHardwareSession,
+      latestMovementAxes,
+      maxAxisReps,
 
+      getInitials,
+      formatLocalTime,
+      formatShortDate,
+      formatFullDate,
+      formatConciseSummary,
+      setChartRange,
+      showMoreLogs,
+      showAllLogs,
+      collapseLogs,
       switchLoginRoleTab,
       quickLogin,
       handleLogin,
       handleLogout,
       loadPatients,
+      retryPatientPortalLoad,
       openPatientDetail,
       refreshSelectedPatientLogs,
       closePatientDetail,
       submitDailyLog,
       openAddPatientModal,
+      closeAddPatientModal,
       submitNewPatient,
       openEditPatientModal,
+      closeEditPatientModal,
       submitEditPatient,
       openQrModal,
+      closeQrModal,
       copyQrUrl,
+      openConfigModal,
+      closeConfigModal,
       parseLogHw,
       resetTableFilters,
       saveGasConfig,

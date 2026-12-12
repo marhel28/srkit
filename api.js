@@ -1,10 +1,4 @@
-/**
- * ============================================================================
- * SR Kit (Stroke Rehabilitation Kit) - Frontend API Service Layer
- * ============================================================================
- * Terhubung ke Google Apps Script Web App (`11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o`)
- * dengan fallback Demo Local Mode bersih (1 pasien utama siap data alat).
- */
+// Frontend API client for Google Apps Script and local fallback demo storage.
 
 const TARGET_SPREADSHEET_ID = '11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o';
 const SCHEMA_VERSION = '2026-12-13-live-v3';
@@ -20,7 +14,7 @@ const STORAGE_KEYS = {
   DEMO_PASSWORDS: 'srkit_mock_patient_auth'
 };
 
-// Default 1 Pasien Real Aktif (sesuai skema 1 perangkat alat SR-KIT)
+// Single default patient matching single hardware station setup
 const DEFAULT_PATIENTS = [
   {
     id: 'PST-001',
@@ -35,7 +29,7 @@ const DEFAULT_PATIENTS = [
   }
 ];
 
-// Riwayat awal kosong (siap menampung data riil hasil alat SR-KIT)
+// Empty initial log list populated by Watch/Station sessions
 const DEFAULT_LOGS = [];
 
 const DEMO_USERS = [
@@ -46,7 +40,7 @@ const DEMO_USERS = [
     password: 'dokter123',
     role: 'Dokter (Sp.S)',
     patientId: '',
-    avatar: 'https://ui-avatars.com/api/?name=Farhan+Malik&background=0284c7&color=fff&size=150'
+    avatar: ''
   },
   {
     id: 'USR-002',
@@ -55,7 +49,7 @@ const DEMO_USERS = [
     password: 'perawat123',
     role: 'Perawat',
     patientId: '',
-    avatar: 'https://ui-avatars.com/api/?name=Siti+Rahayu&background=0369a1&color=fff&size=150'
+    avatar: ''
   },
   {
     id: 'USR-003',
@@ -64,7 +58,7 @@ const DEMO_USERS = [
     password: '123456',
     role: 'Pasien',
     patientId: 'PST-001',
-    avatar: 'https://ui-avatars.com/api/?name=Pasien+01&background=0d9488&color=fff&size=150'
+    avatar: ''
   }
 ];
 
@@ -308,7 +302,7 @@ const api = {
       password: String(patientData.patientPin || '123456'),
       role: 'Pasien',
       patientId: nextId,
-      avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(newPatient.name)}&background=0d9488&color=fff&size=150`
+      avatar: ''
     });
     localStorage.setItem(STORAGE_KEYS.DEMO_PASSWORDS, JSON.stringify(extraAuth));
 
@@ -460,9 +454,7 @@ const api = {
     }
   },
 
-  /**
-   * Ekstrak rincian metrik alat SR-KIT dari kolom terstruktur maupun fallback notes
-   */
+  // Extract structured hardware exercise counts or fallback from station log text
   parseHardwareMetrics(log) {
     if (!log) return { isHardware: false };
     const notes = String(log.notes || '');

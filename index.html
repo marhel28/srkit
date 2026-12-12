@@ -3,127 +3,111 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SR Kit - Sistem Monitoring Rehabilitasi Pasien Stroke</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230284c7'/%3E%3Cstop offset='100%25' stop-color='%230d9488'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 34h8l5-11 7 20 5-9h7' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>SR Kit · Portal Monitoring Rehabilitasi Stroke</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230F5C59'/%3E%3Cpath d='M14 34h9l5-13 8 24 5-11h9' fill='none' stroke='%23FFFFFF' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 
-  <!-- Tailwind CSS Play CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           colors: {
+            canvas: '#F6F7F4',
+            paper: '#FFFFFF',
+            tint: '#EBF1EE',
+            ink: '#132026',
+            muted: '#475569',
             brand: {
-              50: '#f0f9ff',
-              100: '#e0f2fe',
-              500: '#0ea5e9',
-              600: '#0284c7',
-              700: '#0369a1',
-              900: '#0c4a6e'
+              DEFAULT: '#0F5C59',
+              deep: '#0C4A47',
+              soft: '#E6F2F1'
             },
-            medical: {
-              teal: '#0d9488',
-              emerald: '#059669',
-              amber: '#d97706',
-              rose: '#e11d48'
-            }
+            ambermark: {
+              DEFAULT: '#B45309',
+              soft: '#FEF3C7',
+              ink: '#78350F'
+            },
+            rosemark: {
+              DEFAULT: '#BE123C',
+              soft: '#FFE4E6',
+              ink: '#9F1239'
+            },
+            ctrlborder: '#76857D',
+            hairline: '#D8DFD9'
           }
         }
       }
-    }
+    };
   </script>
 
-  <!-- Font Awesome 6 -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
-  <!-- Chart.js & QRCode Generator (Pinned Production Builds) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-
-  <!-- Vue.js 3 Production Build -->
   <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
-
-  <!-- Custom Stylesheet -->
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-slate-100 min-h-screen text-slate-800 antialiased flex flex-col justify-between">
+<body class="bg-canvas min-h-screen text-ink antialiased flex flex-col justify-between">
 
   <div id="app" class="flex-grow flex flex-col" v-cloak>
 
-    <!-- ===================================================================== -->
-    <!-- TOAST NOTIFICATION CONTAINER                                          -->
-    <!-- ===================================================================== -->
-    <div class="fixed top-4 right-4 z-[70] flex flex-col space-y-2 pointer-events-none no-print" aria-live="polite">
+    <div class="fixed top-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none no-print max-w-[calc(100vw-2rem)] sm:max-w-md" aria-live="polite">
       <transition-group name="toast-slide">
         <div
           v-for="toast in toasts"
           :key="toast.id"
           :class="[
-            'pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all max-w-md',
-            toast.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-            toast.type === 'error' ? 'bg-rose-50 text-rose-800 border-rose-200' :
-            toast.type === 'warning' ? 'bg-amber-50 text-amber-800 border-amber-200' :
-            'bg-sky-50 text-sky-800 border-sky-200'
+            'pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-lg shadow-lg border text-sm font-medium',
+            toast.type === 'error' ? 'bg-rosemark-soft text-rosemark-ink border-rosemark' :
+            toast.type === 'warning' ? 'bg-ambermark-soft text-ambermark-ink border-ambermark' :
+            toast.type === 'info' ? 'bg-paper text-ink border-ctrlborder' :
+            'bg-brand-soft text-brand-deep border-brand'
           ]"
         >
-          <i :class="[
-            toast.type === 'success' ? 'fa-solid fa-circle-check text-emerald-600' :
-            toast.type === 'error' ? 'fa-solid fa-circle-xmark text-rose-600' :
-            toast.type === 'warning' ? 'fa-solid fa-triangle-exclamation text-amber-600' :
-            'fa-solid fa-circle-info text-sky-600'
-          ]"></i>
-          <span>{{ toast.message }}</span>
+          <span class="font-bold text-xs uppercase tracking-wide shrink-0 mt-0.5">
+            {{ toast.type === 'error' ? 'Gagal' : toast.type === 'warning' ? 'Perlu Cek' : toast.type === 'info' ? 'Info' : 'Sukses' }}
+          </span>
+          <span class="text-sm leading-snug">{{ toast.message }}</span>
         </div>
       </transition-group>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- VIEW A: HALAMAN LOGIN DUAL-ROLE (PASIEN & PERAWAT/DOKTER)             -->
-    <!-- ===================================================================== -->
-    <main v-if="currentView === 'login'" class="min-h-screen hero-pattern flex items-center justify-center p-4 sm:p-6">
-      <div class="w-full max-w-md bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-slate-200/80 p-6 sm:p-9 relative overflow-hidden">
+    <main v-if="currentView === 'login'" class="min-h-screen bg-canvas flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-md clinical-sheet border-t-4 border-t-brand p-6 sm:p-8">
 
-        <div class="absolute top-0 left-0 right-0 h-2 medical-gradient"></div>
-
-        <!-- Brand Header -->
-        <div class="text-center mb-6 pt-1">
-          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-sky-600 to-teal-500 text-white shadow-lg shadow-sky-500/25 mb-3">
-            <i class="fa-solid fa-heart-pulse text-2xl"></i>
+        <div class="flex items-start gap-3.5 pb-5 border-b border-hairline mb-5">
+          <div class="w-11 h-11 rounded-lg bg-brand flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path d="M2 13h4l2.5-6 4 11 2.5-5H22" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
           </div>
-          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">SR Kit System</h1>
-          <p class="text-xs uppercase tracking-widest font-semibold text-sky-600 mt-1">Stroke Rehabilitation Kit</p>
-          <p class="text-xs sm:text-sm text-slate-500 mt-2">
-            Portal monitoring hasil latihan alat rehabilitasi SR Kit
-          </p>
-        </div>
-
-        <!-- Banner Scan QR Station -->
-        <div v-if="qrTargetPatientId" class="mb-5 p-3.5 rounded-2xl bg-teal-50 border border-teal-200 flex items-start gap-3">
-          <div class="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-qrcode"></i>
-          </div>
-          <div class="text-xs text-teal-900">
-            <p class="font-bold">Terhubung dari QR Station Wearable</p>
-            <p class="text-teal-700 mt-0.5">
-              ID Pasien terdeteksi: <span class="font-mono font-bold">{{ qrTargetPatientId }}</span>. Masuk untuk melihat riwayat latihan.
+          <div>
+            <h1 class="fluid-h1 font-extrabold text-ink tracking-tight">SR Kit Clinical Portal</h1>
+            <p class="text-sm text-muted mt-0.5">
+              Pantau hasil latihan Watch dan Station Wearable
             </p>
           </div>
         </div>
 
-        <!-- Role Tab Switcher -->
-        <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-2xl mb-5 border border-slate-200/70" role="tablist" aria-label="Pilih tipe login">
+        <div v-if="qrTargetPatientId" class="mb-5 p-3.5 rounded-lg bg-brand-soft border border-brand text-sm text-brand-deep">
+          <p class="font-bold">Terbuka dari QR Station Wearable</p>
+          <p class="mt-0.5">
+            ID Pasien terdeteksi: <span class="font-mono-num font-semibold">{{ qrTargetPatientId }}</span>. Masukkan PIN Anda untuk membuka riwayat latihan.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 p-1 bg-tint rounded-lg border border-hairline mb-5" role="tablist" aria-label="Pilih tipe akun login">
           <button
             type="button"
             role="tab"
             :aria-selected="loginRoleTab === 'pasien'"
             @click="switchLoginRoleTab('pasien')"
             :class="[
-              'min-h-[42px] py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5',
-              loginRoleTab === 'pasien' ? 'bg-white text-teal-700 shadow-sm border border-teal-200' : 'text-slate-600 hover:text-slate-900'
+              'clinical-chip-btn px-3 text-sm font-bold flex items-center justify-center',
+              loginRoleTab === 'pasien'
+                ? 'bg-paper text-brand-deep border border-ctrlborder'
+                : 'text-muted hover:text-ink border border-transparent'
             ]"
           >
-            <i class="fa-solid fa-hospital-user"></i>
-            <span>Login Pasien</span>
+            Login Pasien
           </button>
           <button
             type="button"
@@ -131,203 +115,181 @@
             :aria-selected="loginRoleTab === 'medis'"
             @click="switchLoginRoleTab('medis')"
             :class="[
-              'min-h-[42px] py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5',
-              loginRoleTab === 'medis' ? 'bg-white text-sky-700 shadow-sm border border-sky-200' : 'text-slate-600 hover:text-slate-900'
+              'clinical-chip-btn px-3 text-sm font-bold flex items-center justify-center',
+              loginRoleTab === 'medis'
+                ? 'bg-paper text-brand-deep border border-ctrlborder'
+                : 'text-muted hover:text-ink border border-transparent'
             ]"
           >
-            <i class="fa-solid fa-user-nurse"></i>
-            <span>Perawat / Dokter</span>
+            Perawat / Dokter
           </button>
         </div>
 
-        <!-- Form Login -->
         <form @submit.prevent="handleLogin" class="space-y-4">
           <div>
-            <label for="login-identifier" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label for="login-identifier" class="block text-sm font-semibold text-ink mb-1.5">
               {{ loginRoleTab === 'pasien' ? 'ID Pasien atau Email' : 'Email Tenaga Medis' }}
             </label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                <i :class="loginRoleTab === 'pasien' ? 'fa-solid fa-id-card' : 'fa-regular fa-envelope'"></i>
-              </span>
-              <input
-                id="login-identifier"
-                type="text"
-                v-model="loginForm.identifier"
-                :placeholder="loginRoleTab === 'pasien' ? 'PST-001 atau pasien@srkit.med' : 'perawat@srkit.med'"
-                autocomplete="username"
-                required
-                class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition"
-              />
-            </div>
+            <input
+              id="login-identifier"
+              type="text"
+              v-model="loginForm.identifier"
+              @input="loginError = ''"
+              :placeholder="loginRoleTab === 'pasien' ? 'PST-001 atau pasien@srkit.med' : 'perawat@srkit.med'"
+              autocomplete="username"
+              required
+              class="w-full px-3.5 py-2.5 text-sm clinical-input"
+            />
           </div>
 
           <div>
-            <label for="login-password" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label for="login-password" class="block text-sm font-semibold text-ink mb-1.5">
               {{ loginRoleTab === 'pasien' ? 'PIN / Kata Sandi Pasien' : 'Kata Sandi' }}
             </label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                <i class="fa-solid fa-lock"></i>
-              </span>
-              <input
-                id="login-password"
-                type="password"
-                v-model="loginForm.password"
-                placeholder="••••••••"
-                autocomplete="current-password"
-                required
-                class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50/60 text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent transition"
-              />
-            </div>
-            <p class="text-[11px] text-slate-400 mt-1">
+            <input
+              id="login-password"
+              type="password"
+              v-model="loginForm.password"
+              @input="loginError = ''"
+              placeholder="Masukkan kata sandi"
+              autocomplete="current-password"
+              required
+              class="w-full px-3.5 py-2.5 text-sm clinical-input"
+            />
+            <p class="text-xs text-muted mt-1.5">
               {{ loginRoleTab === 'pasien'
-                ? 'Pasien hanya dapat melihat progres & riwayat latihan pribadinya.'
-                : 'Perawat & Dokter dapat memantau seluruh pasien, menambah pasien, & mencetak QR.' }}
+                ? 'Akun pasien hanya menampilkan data pemulihan dan grafik pribadi Anda.'
+                : 'Perawat dan dokter dapat melihat seluruh pasien, mencatat evaluasi, dan mencetak QR.' }}
             </p>
+          </div>
+
+          <div
+            v-if="loginError"
+            role="alert"
+            class="p-3 rounded-lg bg-rosemark-soft border border-rosemark text-sm text-rosemark-ink font-medium"
+          >
+            {{ loginError }}
           </div>
 
           <button
             type="submit"
             :disabled="isLoading"
-            :class="[
-              'w-full min-h-[48px] py-3 px-4 text-white font-semibold rounded-xl shadow-lg transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-70',
-              loginRoleTab === 'pasien' ? 'bg-teal-600 hover:bg-teal-700 shadow-teal-600/25' : 'bg-sky-600 hover:bg-sky-700 shadow-sky-600/25'
-            ]"
+            class="w-full clinical-btn px-4 py-3 bg-brand hover:bg-brand-deep text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            <i v-if="isLoading" class="fa-solid fa-circle-notch fa-spin"></i>
-            <span v-if="!isLoading">{{ loginRoleTab === 'pasien' ? 'Lihat Data Latihan Saya' : 'Masuk Dashboard Medis' }}</span>
-            <span v-else>Memverifikasi...</span>
+            <span v-if="isLoading">Memverifikasi akun...</span>
+            <span v-else>{{ loginRoleTab === 'pasien' ? 'Buka Data Latihan Saya' : 'Masuk ke Daftar Pasien' }}</span>
           </button>
         </form>
 
-        <!-- Akses Cepat Demo (hanya tampil saat belum tersambung Live GAS API) -->
         <template v-if="!isLiveApi">
-          <div class="relative my-5 text-center">
-            <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
-            <span class="relative px-3 bg-white text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Akses Cepat Demo Lokal</span>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <button
-              type="button"
-              @click="quickLogin('pasien')"
-              class="min-h-[42px] flex items-center justify-center gap-1.5 py-2 px-2.5 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold rounded-xl border border-teal-200 transition"
-            >
-              <i class="fa-solid fa-hospital-user text-teal-600"></i>
-              <span>Demo Pasien</span>
-            </button>
-            <button
-              type="button"
-              @click="quickLogin('perawat')"
-              class="min-h-[42px] flex items-center justify-center gap-1.5 py-2 px-2.5 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold rounded-xl border border-sky-200 transition"
-            >
-              <i class="fa-solid fa-user-nurse text-sky-600"></i>
-              <span>Demo Perawat</span>
-            </button>
-            <button
-              type="button"
-              @click="quickLogin('dokter')"
-              class="min-h-[42px] flex items-center justify-center gap-1.5 py-2 px-2.5 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold rounded-xl border border-slate-200 transition"
-            >
-              <i class="fa-solid fa-user-doctor text-slate-600"></i>
-              <span>Demo Dokter</span>
-            </button>
+          <div class="my-5 pt-4 border-t border-hairline space-y-2.5">
+            <p class="text-xs font-semibold text-muted">Akses Cepat Demo Lokal (Data Simulasi)</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button
+                type="button"
+                @click="quickLogin('pasien')"
+                class="clinical-btn px-3 py-2 bg-tint hover:bg-brand-soft text-brand-deep text-xs font-bold border border-ctrlborder"
+              >
+                Demo Pasien
+              </button>
+              <button
+                type="button"
+                @click="quickLogin('perawat')"
+                class="clinical-btn px-3 py-2 bg-paper hover:bg-tint text-ink text-xs font-bold border border-ctrlborder"
+              >
+                Demo Perawat
+              </button>
+              <button
+                type="button"
+                @click="quickLogin('dokter')"
+                class="clinical-btn px-3 py-2 bg-paper hover:bg-tint text-ink text-xs font-bold border border-ctrlborder"
+              >
+                Demo Dokter
+              </button>
+            </div>
           </div>
         </template>
 
-        <!-- Footer Info & Konfigurasi GAS -->
-        <div class="mt-6 text-center text-xs text-slate-400">
-          <span class="inline-flex items-center gap-1.5">
-            <span :class="['w-2 h-2 rounded-full', isLiveApi ? 'bg-emerald-500' : 'bg-sky-500']"></span>
-            <span>{{ isLiveApi ? 'Mode Google Sheets Live' : 'Mode Demo Lokal (1 Pasien Siap)' }}</span>
+        <div class="mt-5 pt-4 border-t border-hairline flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted">
+          <span class="inline-flex items-center gap-2 font-medium">
+            <span :class="['w-2 h-2 rounded-full shrink-0', isLiveApi ? 'bg-brand' : 'bg-ambermark']"></span>
+            <span>{{ isLiveApi ? 'Sumber: Google Sheets Live' : 'Mode Demo Lokal' }}</span>
           </span>
           <button
             type="button"
-            @click="isConfigModalOpen = true"
-            class="mt-1.5 min-h-[40px] px-3 py-2 inline-flex items-center justify-center gap-1.5 text-sky-600 hover:text-sky-700 hover:bg-sky-50 rounded-xl font-semibold transition block mx-auto"
+            @click="openConfigModal"
+            class="clinical-btn px-3 text-xs font-bold text-brand hover:bg-tint border border-transparent hover:border-hairline text-left sm:text-right"
           >
-            <i class="fa-solid fa-sliders"></i>
-            <span>Konfigurasi API Endpoint</span>
+            Pengaturan API Endpoint
           </button>
         </div>
 
       </div>
     </main>
 
-    <!-- ===================================================================== -->
-    <!-- HEADER NAVBAR TERPADU (DASHBOARD PERAWAT & PORTAL PASIEN)             -->
-    <!-- ===================================================================== -->
     <template v-else>
-      <header class="sticky top-0 z-40 glass-nav no-print">
-        <nav aria-label="Navigasi Utama" class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div class="flex items-center justify-between h-16 gap-2">
+      <header class="header-bar no-print">
+        <nav aria-label="Navigasi Utama" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="flex items-center justify-between min-h-[68px] py-2 gap-3">
 
-            <!-- Brand & Status Mode -->
-            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-teal-500 flex items-center justify-center text-white shadow-md shadow-sky-500/20 shrink-0">
-                <i class="fa-solid fa-heart-pulse"></i>
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-lg bg-brand flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <path d="M2 13h4l2.5-6 4 11 2.5-5H22" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
               </div>
               <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <h1 class="text-sm sm:text-lg font-bold text-slate-900 leading-none whitespace-nowrap">
-                    <span class="sm:hidden">{{ isPatientRole ? 'Portal Pasien' : 'SR Kit' }}</span>
-                    <span class="hidden sm:inline">{{ isPatientRole ? 'Portal Pasien SR Kit' : 'SR Kit Dashboard' }}</span>
-                  </h1>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200 whitespace-nowrap shrink-0">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 pulse-dot"></span>
-                    {{ isLiveApi ? 'Sheets Live' : 'Demo Lokal' }}
-                  </span>
-                </div>
-                <p class="text-xs text-slate-500 hidden sm:block mt-0.5">
-                  {{ isPatientRole ? 'Riwayat Latihan & Capaian ROM Pribadi' : 'Sistem Monitoring & Evaluasi Pasien Stroke' }}
+                <h1 class="text-base sm:text-lg font-extrabold text-ink leading-tight truncate">
+                  {{ isPatientRole ? 'Portal Pasien SR Kit' : 'SR Kit Klinis' }}
+                </h1>
+                <p class="text-xs text-muted truncate">
+                  {{ isLiveApi ? 'Google Sheets Live' : 'Mode Demo Lokal' }}
+                  <span class="hidden sm:inline"> · {{ isPatientRole ? 'Pantau Latihan Pribadi' : 'Evaluasi & QR Pasien' }}</span>
                 </p>
               </div>
             </div>
 
-            <!-- Right User Controls -->
-            <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
-              <!-- Pengaturan Endpoint (Khusus Perawat/Dokter) -->
+            <div class="flex items-center gap-2 shrink-0">
               <button
                 v-if="!isPatientRole"
                 type="button"
-                @click="isConfigModalOpen = true"
-                title="Konfigurasi API Endpoint"
-                aria-label="Konfigurasi API Endpoint"
-                class="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-sky-600 hover:bg-slate-100 rounded-xl transition shrink-0"
+                @click="openConfigModal"
+                title="Pengaturan API Endpoint"
+                aria-label="Pengaturan API Endpoint"
+                class="clinical-btn px-2.5 text-ink hover:bg-tint border border-ctrlborder flex items-center gap-1.5 text-xs font-bold"
               >
-                <i class="fa-solid fa-gear"></i>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .69.4 1.31 1.01 1.6.16.08.33.12.5.13H21a2 2 0 1 1 0 4h-.09c-.69 0-1.31.4-1.51 1.01z"/>
+                </svg>
+                <span class="hidden md:inline">API</span>
               </button>
 
-              <!-- Profile Badge -->
-              <div class="flex items-center gap-2.5 sm:pl-2 sm:border-l border-slate-200 shrink-0">
-                <img
-                  :src="currentUser?.avatar || 'https://ui-avatars.com/api/?name=SR+Kit&background=0284c7&color=fff'"
-                  :alt="currentUser?.name || 'Profil Pengguna'"
-                  onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 40 40%27%3E%3Crect width=%2740%27 height=%2740%27 rx=%2720%27 fill=%27%230284c7%27/%3E%3Ctext x=%2750%25%27 y=%2755%25%27 dominant-baseline=%27middle%27 text-anchor=%27middle%27 fill=%27%23fff%27 font-family=%27sans-serif%27 font-weight=%27bold%27 font-size=%2715%27%3ESR%3C/text%3E%3C/svg%3E';"
-                  class="w-9 h-9 rounded-full object-cover ring-2 ring-sky-500/30 shrink-0"
-                />
+              <div class="flex items-center gap-2.5 pl-2 border-l border-hairline">
+                <div class="w-9 h-9 rounded-lg bg-brand-soft text-brand-deep border border-brand flex items-center justify-center font-bold text-xs shrink-0" aria-hidden="true">
+                  {{ getInitials(currentUser?.name) }}
+                </div>
                 <div class="hidden md:block text-left">
-                  <p class="text-xs font-bold text-slate-800 leading-tight">{{ currentUser?.name }}</p>
-                  <span :class="[
-                    'text-[11px] font-semibold px-1.5 py-0.5 rounded inline-block mt-0.5',
-                    isPatientRole ? 'text-teal-700 bg-teal-50' : 'text-sky-700 bg-sky-50'
-                  ]">
-                    {{ currentUser?.role }}{{ currentUser?.patientId ? ' • ' + currentUser.patientId : '' }}
-                  </span>
+                  <p class="text-xs font-bold text-ink leading-tight">{{ currentUser?.name }}</p>
+                  <p class="text-xs text-muted leading-tight mt-0.5">
+                    {{ currentUser?.role }}{{ currentUser?.patientId ? ' (' + currentUser.patientId + ')' : '' }}
+                  </p>
                 </div>
               </div>
 
-              <!-- Tombol Logout -->
               <button
                 type="button"
                 @click="handleLogout(false)"
                 title="Keluar dari akun"
                 aria-label="Keluar dari akun"
-                class="min-w-[40px] min-h-[40px] px-2.5 sm:px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl border border-rose-200 transition flex items-center justify-center gap-1.5 shrink-0"
+                class="clinical-btn px-3 text-xs font-bold text-rosemark-ink bg-rosemark-soft hover:bg-rosemark hover:text-white border border-rosemark flex items-center gap-1.5"
               >
-                <i class="fa-solid fa-arrow-right-from-bracket"></i>
-                <span class="hidden sm:inline">Logout</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <polyline points="16 17 21 12 16 7"/>
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                <span class="hidden sm:inline">Keluar</span>
               </button>
             </div>
 
@@ -335,32 +297,27 @@
         </nav>
       </header>
 
-      <!-- =================================================================== -->
-      <!-- VIEW B: PORTAL KHUSUS PASIEN (HANYA DATA PRIBADI PASIEN TERSEBUT)   -->
-      <!-- =================================================================== -->
-      <main v-if="currentView === 'patient-portal'" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-grow w-full space-y-6">
+      <main v-if="currentView === 'patient-portal'" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex-grow w-full space-y-6">
 
-        <!-- Hero Profil Pasien -->
-        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-teal-900 via-slate-900 to-sky-900 text-white p-6 sm:p-8 shadow-xl print-modal-card">
-          <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <div class="flex items-start sm:items-center gap-4">
-              <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center text-2xl font-black text-teal-300 border border-white/20 shrink-0">
-                {{ selectedPatient?.name?.charAt(0) || 'P' }}
+        <section class="clinical-sheet border-t-4 border-t-brand p-5 sm:p-6 print-modal-card">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+              <div class="w-12 h-12 rounded-lg bg-brand-soft border border-brand flex items-center justify-center text-lg font-extrabold text-brand-deep shrink-0" aria-hidden="true">
+                {{ getInitials(selectedPatient?.name || 'P') }}
               </div>
-              <div>
+              <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-200 bg-white/10 px-2.5 py-0.5 rounded-full border border-white/15">
-                    <i class="fa-solid fa-shield-heart"></i> Ruang Pemulihan Saya
-                  </span>
-                  <span class="font-mono text-xs px-2 py-0.5 rounded bg-sky-400/20 text-sky-200 font-bold">
+                  <h2 class="fluid-h2 font-extrabold text-ink">{{ selectedPatient?.name }}</h2>
+                  <span class="font-mono-num text-xs px-2 py-0.5 rounded bg-tint text-brand-deep border border-hairline font-semibold">
                     {{ selectedPatient?.id }}
                   </span>
                 </div>
-                <h2 class="text-xl sm:text-2xl font-extrabold mt-1.5">{{ selectedPatient?.name }}</h2>
-                <p class="text-xs sm:text-sm text-slate-300 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span><i class="fa-solid fa-cake-candles mr-1 text-sky-400"></i>{{ selectedPatient?.age }} Thn ({{ selectedPatient?.gender }})</span>
-                  <span><i class="fa-solid fa-heart-pulse mr-1 text-amber-300"></i>Kategori: Stroke {{ selectedPatient?.strokeCategory }}</span>
-                  <span><i class="fa-solid fa-user-doctor mr-1 text-teal-300"></i>{{ selectedPatient?.doctorInCharge }}</span>
+                <p class="text-sm text-muted mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>{{ selectedPatient?.age }} Tahun ({{ selectedPatient?.gender }})</span>
+                  <span class="hidden sm:inline" aria-hidden="true">·</span>
+                  <span>Stroke {{ selectedPatient?.strokeCategory }}</span>
+                  <span class="hidden sm:inline" aria-hidden="true">·</span>
+                  <span>DPJP: {{ selectedPatient?.doctorInCharge }}</span>
                 </p>
               </div>
             </div>
@@ -369,503 +326,584 @@
               <button
                 type="button"
                 @click="refreshSelectedPatientLogs(false, 'patientPortalChartCanvas')"
-                class="min-h-[42px] px-4 py-2 bg-white/15 hover:bg-white/25 text-white font-semibold rounded-xl text-xs sm:text-sm border border-white/20 transition flex items-center gap-2"
+                :disabled="isLogsLoading"
+                class="clinical-btn px-4 py-2 bg-paper hover:bg-tint text-ink font-bold text-sm border border-ctrlborder flex items-center gap-2 disabled:opacity-60"
               >
-                <i :class="['fa-solid fa-rotate', isLoading ? 'fa-spin' : '']"></i>
-                <span>Muat Ulang</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10"/>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                </svg>
+                <span>{{ isLogsLoading ? 'Memuat...' : 'Muat Ulang Data' }}</span>
               </button>
               <button
                 type="button"
                 @click="printPatientReport"
-                class="min-h-[42px] px-4 py-2 bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm shadow-lg transition flex items-center gap-2"
+                class="clinical-btn px-4 py-2 bg-brand hover:bg-brand-deep text-white font-bold text-sm flex items-center gap-2"
               >
-                <i class="fa-solid fa-print"></i>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9"/>
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                  <rect x="6" y="14" width="12" height="8"/>
+                </svg>
                 <span>Cetak Ringkasan</span>
               </button>
             </div>
           </div>
         </section>
 
-        <!-- 4 KPI Pasien -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
-            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">ROM Rata-Rata</p>
-            <h3 class="text-2xl sm:text-3xl font-extrabold text-teal-600 mt-1">{{ averageRom }}%</h3>
-            <p class="text-[11px] text-slate-500 mt-1">Dari data latihan Anda</p>
+        <div
+          v-if="portalError"
+          role="alert"
+          class="p-4 rounded-xl bg-rosemark-soft border border-rosemark text-rosemark-ink flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div>
+            <p class="font-bold text-sm">Gagal memuat data latihan dari Google Sheets</p>
+            <p class="text-sm mt-0.5">{{ portalError }}</p>
           </div>
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
-            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Menit Latihan</p>
-            <h3 class="text-2xl sm:text-3xl font-extrabold text-sky-600 mt-1">{{ totalMinutesTrained }} <span class="text-base font-bold">Mnt</span></h3>
-            <p class="text-[11px] text-slate-500 mt-1">Akumulasi durasi alat</p>
+          <button
+            type="button"
+            @click="retryPatientPortalLoad"
+            class="clinical-btn px-4 py-2 bg-rosemark text-white font-bold text-sm shrink-0"
+          >
+            Coba Muat Ulang
+          </button>
+        </div>
+
+        <div
+          v-else-if="isLogsLoading && !dailyLogs.length"
+          class="clinical-sheet p-8 text-center"
+        >
+          <p class="text-sm font-bold text-ink">Memuat riwayat latihan pasien {{ selectedPatient?.id }} dari Google Sheets...</p>
+          <p class="text-xs text-muted mt-1">Mohon tunggu sementara data sesi alat Watch & Station diambil.</p>
+        </div>
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+          <div class="lg:col-span-7 clinical-sheet p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-hairline">
+                <div>
+                  <h3 class="text-base font-extrabold text-ink">Hasil Sesi Alat SR-Kit Terakhir</h3>
+                  <p class="text-xs text-muted mt-0.5">Repetisi 5 sumbu gerak dari Watch dan Station Wearable</p>
+                </div>
+                <span v-if="latestHardwareSession" class="font-mono-num text-xs font-semibold px-2.5 py-1 rounded-md bg-brand-soft text-brand-deep border border-brand">
+                  {{ formatFullDate(latestHardwareSession.log.date) }}<template v-if="formatLocalTime(latestHardwareSession.log.createdAt)"> · {{ formatLocalTime(latestHardwareSession.log.createdAt) }}</template> · {{ latestHardwareSession.log.session }}
+                </span>
+              </div>
+
+              <div v-if="latestHardwareSession" class="mt-4 space-y-3">
+                <div v-for="axis in latestMovementAxes" :key="axis.key" class="space-y-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                      <span class="font-semibold text-ink sm:w-20">{{ axis.label }}</span>
+                      <span
+                        v-if="axis.reps === 0"
+                        class="text-xs font-bold px-2 py-0.5 rounded bg-ambermark-soft text-ambermark-ink"
+                      >
+                        Belum dilakukan
+                      </span>
+                    </div>
+                    <span :class="['font-mono-num font-bold shrink-0', axis.reps === 0 ? 'text-ambermark' : 'text-ink']">
+                      {{ axis.reps }} rep
+                    </span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-sm bg-tint overflow-hidden border border-hairline">
+                    <div
+                      :class="['h-full', axis.reps === 0 ? 'bg-ambermark' : 'bg-brand']"
+                      :style="{ width: axis.reps > 0 ? Math.max(4, Math.min(100, Math.round((axis.reps / maxAxisReps) * 100))) + '%' : '0%' }"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+
+              <div v-else class="mt-4 p-5 rounded-lg bg-tint border border-hairline text-center">
+                <p class="text-sm font-bold text-ink">Belum ada sesi yang dikirim dari alat SR-KIT</p>
+                <p class="text-xs text-muted mt-1">
+                  Lakukan latihan memakai Watch & Station, lalu tekan tombol KIRIM CLOUD di menu LAPORAN pada Station.
+                </p>
+              </div>
+            </div>
+
+            <div v-if="latestHardwareSession" class="mt-5 pt-4 border-t border-hairline grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+              <div class="bg-tint px-3 py-2.5 rounded-lg border border-hairline">
+                <p class="text-xs text-muted font-medium">ROM Puncak</p>
+                <p class="font-mono-num font-bold text-ink mt-0.5">
+                  {{ latestHardwareSession.hw.peakRomDeg || '-' }}° ({{ latestHardwareSession.log.romPercentage }}%)
+                </p>
+              </div>
+              <div class="bg-tint px-3 py-2.5 rounded-lg border border-hairline">
+                <p class="text-xs text-muted font-medium">Kepatuhan Target</p>
+                <p class="font-mono-num font-bold text-ink mt-0.5">
+                  {{ latestHardwareSession.hw.complianceScore }}%
+                </p>
+              </div>
+              <div class="bg-tint px-3 py-2.5 rounded-lg border border-hairline">
+                <p class="text-xs text-muted font-medium">Baterai Watch</p>
+                <p class="font-mono-num font-bold text-ink mt-0.5">
+                  {{ latestHardwareSession.hw.watchBattery !== null ? latestHardwareSession.hw.watchBattery + '%' : '-' }}
+                </p>
+              </div>
+            </div>
           </div>
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
-            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sesi Terlaksana</p>
-            <h3 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">{{ dailyLogs.length }} <span class="text-base font-bold">Sesi</span></h3>
-            <p class="text-[11px] text-slate-500 mt-1">Tercatat di sistem</p>
+
+          <div class="lg:col-span-5 clinical-sheet p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <h3 class="text-base font-extrabold text-ink pb-4 border-b border-hairline">Ringkasan Terhadap Target Klinis</h3>
+
+              <div class="mt-4 p-4 rounded-lg bg-brand-soft border border-brand">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-sm font-bold text-brand-deep">Capaian ROM Rata-Rata</span>
+                  <span class="text-xs font-bold text-ambermark-ink bg-ambermark-soft px-2 py-0.5 rounded">
+                    Target {{ selectedPatient?.targetRom || 85 }}%
+                  </span>
+                </div>
+                <p class="fluid-kpi font-mono-num font-extrabold text-brand-deep mt-2">{{ averageRom }}%</p>
+                <p class="text-xs font-semibold text-brand-deep mt-1">{{ targetGapText }}</p>
+              </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-hairline grid grid-cols-2 divide-x divide-hairline">
+              <div class="pr-3">
+                <p class="text-xs font-semibold text-muted">Akumulasi Durasi Alat</p>
+                <p class="text-2xl font-mono-num font-extrabold text-ink mt-1">{{ totalMinutesTrained }} <span class="text-sm font-semibold">mnt</span></p>
+                <p class="text-xs text-muted mt-0.5">Seluruh sesi tercatat</p>
+              </div>
+              <div class="pl-4">
+                <p class="text-xs font-semibold text-muted">Total Sesi Tersimpan</p>
+                <p class="text-2xl font-mono-num font-extrabold text-ink mt-1">{{ dailyLogs.length }} <span class="text-sm font-semibold">sesi</span></p>
+                <p class="text-xs text-muted mt-0.5">Data alat & catatan medis</p>
+              </div>
+            </div>
           </div>
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
-            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Target ROM Anda</p>
-            <h3 class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1">{{ selectedPatient?.targetRom || 85 }}%</h3>
-            <p class="text-[11px] text-slate-500 mt-1">Target dokter / terapis</p>
-          </div>
+
         </section>
 
-        <!-- Hasil Sesi Alat SR-KIT Terakhir (5 Gerakan + ROM Puncak) -->
-        <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <section class="clinical-sheet p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-microchip text-teal-600"></i>
-                <span>Hasil Pengukuran Alat SR-KIT Terakhir</span>
+              <h3 class="text-base font-extrabold text-ink">
+                Apakah capaian ROM mendekati target {{ selectedPatient?.targetRom || 85 }}% di tiap sesi?
               </h3>
-              <p class="text-xs text-slate-500">Data langsung dari sensor gelang Watch & Station Wearable</p>
+              <p class="text-xs text-muted mt-0.5">
+                Batang menunjukkan durasi (menit), garis hijau tua menunjukkan ROM (%), garis oranye putus-putus menandai target dokter.
+              </p>
             </div>
-            <span v-if="latestHardwareSession" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-              {{ String(latestHardwareSession.log.date).split('T')[0] }} • {{ latestHardwareSession.log.session }}
-            </span>
-          </div>
-
-          <div v-if="latestHardwareSession" class="space-y-4">
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-100 text-center">
-                <p class="text-[11px] font-semibold text-slate-500">Fleksi</p>
-                <p class="text-lg font-extrabold text-sky-700 mt-0.5">{{ latestHardwareSession.hw.fleksiReps }} <span class="text-xs font-semibold">rep</span></p>
-              </div>
-              <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-100 text-center">
-                <p class="text-[11px] font-semibold text-slate-500">Ekstensi</p>
-                <p class="text-lg font-extrabold text-teal-700 mt-0.5">{{ latestHardwareSession.hw.ekstensiReps }} <span class="text-xs font-semibold">rep</span></p>
-              </div>
-              <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 text-center">
-                <p class="text-[11px] font-semibold text-slate-500">Abduksi</p>
-                <p class="text-lg font-extrabold text-emerald-700 mt-0.5">{{ latestHardwareSession.hw.abduksiReps }} <span class="text-xs font-semibold">rep</span></p>
-              </div>
-              <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-100 text-center">
-                <p class="text-[11px] font-semibold text-slate-500">Aduksi</p>
-                <p class="text-lg font-extrabold text-amber-700 mt-0.5">{{ latestHardwareSession.hw.aduksiReps }} <span class="text-xs font-semibold">rep</span></p>
-              </div>
-              <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-center col-span-2 sm:col-span-1">
-                <p class="text-[11px] font-semibold text-slate-500">Rotasi</p>
-                <p class="text-lg font-extrabold text-indigo-700 mt-0.5">{{ latestHardwareSession.hw.rotasiReps }} <span class="text-xs font-semibold">rep</span></p>
-              </div>
+            <div class="inline-flex flex-wrap rounded-lg border border-ctrlborder p-0.5 bg-tint max-w-full self-start sm:self-auto" role="group" aria-label="Pilih rentang grafik sesi">
+              <button
+                v-for="opt in [{k: '7', l: '7 Terbaru'}, {k: '14', l: '14 Terbaru'}, {k: 'all', l: 'Semua'}]"
+                :key="opt.k"
+                type="button"
+                @click="setChartRange(opt.k)"
+                :class="[
+                  'clinical-chip-btn px-3 text-xs font-bold',
+                  chartRange === opt.k ? 'bg-brand text-white' : 'text-ink hover:bg-paper'
+                ]"
+              >
+                {{ opt.l }}
+              </button>
             </div>
-            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200/70">
-              <span><strong>ROM Puncak:</strong> {{ latestHardwareSession.hw.peakRomDeg || '-' }}° ({{ latestHardwareSession.log.romPercentage }}%)</span>
-              <span>•</span>
-              <span><strong>Kepatuhan Target:</strong> {{ latestHardwareSession.hw.complianceScore }}%</span>
-              <span v-if="latestHardwareSession.hw.watchBattery !== null">• <strong>Baterai Watch:</strong> {{ latestHardwareSession.hw.watchBattery }}%</span>
-            </div>
-          </div>
-
-          <div v-else class="text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-            <i class="fa-solid fa-stopwatch text-2xl text-slate-300 mb-2"></i>
-            <p class="text-xs sm:text-sm font-semibold text-slate-600">Belum ada sesi latihan yang dikirim dari alat SR-KIT</p>
-            <p class="text-xs text-slate-400 mt-0.5">Selesaikan sesi latihan pada Watch & Station, lalu tekan tombol <strong>KIRIM CLOUD</strong> di tab LAPORAN.</p>
-          </div>
-        </section>
-
-        <!-- Grafik Harian Pribadi -->
-        <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-chart-area text-sky-600"></i>
-                <span>Grafik Perkembangan Latihan Harian Anda</span>
-              </h3>
-              <p class="text-xs text-slate-500">Durasi aktif (menit) dan capaian Range of Motion (ROM %) dari 7 sesi terakhir</p>
-            </div>
-            <span class="text-xs bg-sky-50 text-sky-700 px-2.5 py-1 rounded-md font-semibold border border-sky-200 whitespace-nowrap shrink-0">
-              Dual Axis Metric
-            </span>
           </div>
           <div class="chart-container">
             <canvas id="patientPortalChartCanvas"></canvas>
           </div>
         </section>
 
-        <!-- Riwayat Harian Pasien (Mobile Card + Desktop Table) -->
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <i class="fa-solid fa-clock-rotate-left text-slate-500"></i>
-              <span>Riwayat Latihan Harian Anda</span>
-            </h3>
-            <span class="text-xs font-semibold text-slate-500">{{ dailyLogs.length }} Sesi</span>
+        <section class="clinical-sheet overflow-hidden">
+          <div class="px-5 py-4 border-b border-hairline bg-tint flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-ink">Riwayat Sesi Latihan Anda</h3>
+              <p class="text-xs text-muted">Diurutkan dari sesi paling baru</p>
+            </div>
+            <span class="font-mono-num text-xs font-bold text-ink">
+              Menampilkan {{ displayedDailyLogs.length }} dari {{ orderedDailyLogs.length }} sesi
+            </span>
           </div>
 
-          <div v-if="!dailyLogs.length" class="p-8 text-center text-slate-400 text-xs sm:text-sm">
-            Belum ada riwayat sesi latihan untuk akun Anda.
+          <div v-if="!orderedDailyLogs.length" class="p-8 text-center">
+            <p class="text-sm font-bold text-ink">Belum ada riwayat sesi latihan untuk akun Anda</p>
+            <p class="text-xs text-muted mt-1">Riwayat otomatis muncul setelah Station mengirimkan hasil latihan ke Google Sheets.</p>
           </div>
 
           <template v-else>
-            <!-- Mobile Cards -->
-            <div class="md:hidden divide-y divide-slate-100">
-              <div v-for="log in dailyLogs" :key="'mob-p-' + log.id" class="p-4 space-y-2">
+            <div class="md:hidden divide-y divide-hairline">
+              <div v-for="log in displayedDailyLogs" :key="'mob-p-' + log.id" class="p-4 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono text-xs font-bold text-slate-800">{{ String(log.date).split('T')[0] }}</span>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">{{ log.session }}</span>
+                  <div class="font-mono-num text-xs font-bold text-ink">
+                    {{ formatFullDate(log.date) }}
+                    <span v-if="formatLocalTime(log.createdAt)" class="text-muted font-medium"> · {{ formatLocalTime(log.createdAt) }}</span>
+                  </div>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded bg-tint text-ink border border-hairline">{{ log.session }}</span>
                 </div>
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-bold text-sky-700">{{ log.durationMinutes }} Menit</span>
-                  <span class="font-bold text-teal-700">ROM: {{ log.romPercentage }}%</span>
+                <div class="flex items-center justify-between text-sm">
+                  <span class="font-mono-num font-bold text-ink">{{ log.durationMinutes }} Menit</span>
+                  <span class="font-mono-num font-bold text-brand-deep">ROM: {{ log.romPercentage }}%</span>
                 </div>
-                <p class="text-xs text-slate-500 leading-relaxed">{{ log.notes }}</p>
+                <div v-if="formatConciseSummary(log).isHardware" class="p-2.5 rounded-lg bg-canvas border border-hairline text-xs space-y-1">
+                  <p class="font-mono-num font-semibold text-ink">{{ formatConciseSummary(log).axesText }}</p>
+                  <p class="text-muted">
+                    {{ formatConciseSummary(log).peakText }} · {{ formatConciseSummary(log).complianceText }}
+                    <template v-if="formatConciseSummary(log).batteryText"> · {{ formatConciseSummary(log).batteryText }}</template>
+                  </p>
+                </div>
+                <p v-else class="text-xs text-muted">{{ formatConciseSummary(log).text }}</p>
               </div>
             </div>
 
-            <!-- Desktop Table -->
             <div class="hidden md:block overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-canvas border-b border-hairline text-xs font-bold text-muted">
                   <tr>
-                    <th class="py-3 px-4">Tanggal</th>
+                    <th class="py-3 px-4">Tanggal & Jam</th>
                     <th class="py-3 px-4">Sesi</th>
                     <th class="py-3 px-4">Durasi</th>
                     <th class="py-3 px-4">Capaian ROM</th>
-                    <th class="py-3 px-4">Catatan / Hasil Alat</th>
-                    <th class="py-3 px-4">Sumber</th>
+                    <th class="py-3 px-4">Ringkasan Gerakan / Evaluasi</th>
+                    <th class="py-3 px-4 hidden lg:table-cell">Sumber</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-slate-700">
-                  <tr v-for="log in dailyLogs" :key="log.id" class="hover:bg-slate-50/70">
-                    <td class="py-3 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">{{ String(log.date).split('T')[0] }}</td>
-                    <td class="py-3 px-4">
-                      <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">{{ log.session }}</span>
+                <tbody class="divide-y divide-hairline text-ink">
+                  <tr v-for="log in displayedDailyLogs" :key="log.id" class="hover:bg-canvas">
+                    <td class="py-3 px-4 font-mono-num text-xs font-bold whitespace-nowrap">
+                      {{ formatFullDate(log.date) }}
+                      <span v-if="formatLocalTime(log.createdAt)" class="block text-muted font-normal mt-0.5">
+                        {{ formatLocalTime(log.createdAt) }} WIB
+                      </span>
                     </td>
-                    <td class="py-3 px-4 font-bold text-sky-600 whitespace-nowrap">{{ log.durationMinutes }} Menit</td>
+                    <td class="py-3 px-4">
+                      <span class="text-xs font-semibold px-2 py-0.5 rounded bg-tint border border-hairline">{{ log.session }}</span>
+                    </td>
+                    <td class="py-3 px-4 font-mono-num font-bold whitespace-nowrap">{{ log.durationMinutes }} mnt</td>
                     <td class="py-3 px-4">
                       <div class="flex items-center gap-2">
-                        <div class="w-16 h-2 rounded-full bg-slate-200 overflow-hidden">
-                          <div class="h-full bg-teal-500 rounded-full" :style="{ width: Math.min(100, Number(log.romPercentage) || 0) + '%' }"></div>
+                        <div class="w-16 h-2 rounded-sm bg-tint overflow-hidden border border-hairline">
+                          <div class="h-full bg-brand" :style="{ width: Math.min(100, Number(log.romPercentage) || 0) + '%' }"></div>
                         </div>
-                        <span class="font-extrabold text-teal-700">{{ log.romPercentage }}%</span>
+                        <span class="font-mono-num font-bold text-brand-deep">{{ log.romPercentage }}%</span>
                       </div>
                     </td>
-                    <td class="py-3 px-4 text-slate-600 max-w-sm">{{ log.notes }}</td>
-                    <td class="py-3 px-4 text-slate-500">{{ log.recordedBy }}</td>
+                    <td class="py-3 px-4 text-xs">
+                      <div v-if="formatConciseSummary(log).isHardware" class="space-y-0.5">
+                        <p class="font-mono-num font-semibold text-ink">{{ formatConciseSummary(log).axesText }}</p>
+                        <p class="text-muted">
+                          {{ formatConciseSummary(log).peakText }} · {{ formatConciseSummary(log).complianceText }}
+                          <template v-if="formatConciseSummary(log).batteryText"> · {{ formatConciseSummary(log).batteryText }}</template>
+                        </p>
+                      </div>
+                      <span v-else class="text-muted">{{ formatConciseSummary(log).text }}</span>
+                    </td>
+                    <td class="py-3 px-4 text-xs text-muted hidden lg:table-cell">{{ log.recordedBy }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </template>
+
+          <div v-if="orderedDailyLogs.length > 10" class="px-5 py-3.5 border-t border-hairline bg-canvas flex flex-wrap items-center justify-between gap-2 no-print">
+            <span class="text-xs text-muted">Menampilkan {{ displayedDailyLogs.length }} sesi terbaru</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                v-if="visibleLogLimit < orderedDailyLogs.length"
+                type="button"
+                @click="showMoreLogs"
+                class="clinical-btn px-3.5 py-2 bg-paper hover:bg-tint text-ink text-xs font-bold border border-ctrlborder"
+              >
+                Tampilkan +10 Lagi
+              </button>
+              <button
+                v-if="visibleLogLimit < orderedDailyLogs.length"
+                type="button"
+                @click="showAllLogs"
+                class="clinical-btn px-3.5 py-2 bg-brand hover:bg-brand-deep text-white text-xs font-bold"
+              >
+                Lihat Semua ({{ orderedDailyLogs.length }})
+              </button>
+              <button
+                v-if="visibleLogLimit > 10"
+                type="button"
+                @click="collapseLogs"
+                class="clinical-btn px-3.5 py-2 bg-paper hover:bg-tint text-ink text-xs font-bold border border-ctrlborder"
+              >
+                Ringkas (10 Terbaru)
+              </button>
+            </div>
+          </div>
         </section>
 
       </main>
 
-      <!-- =================================================================== -->
-      <!-- VIEW C: DASHBOARD PERAWAT & DOKTER (MELIHAT SEMUA PASIEN)           -->
-      <!-- =================================================================== -->
-      <main v-else-if="currentView === 'dashboard'" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-grow w-full space-y-6 sm:space-y-8">
+      <main v-else-if="currentView === 'dashboard'" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex-grow w-full space-y-5">
 
-        <!-- Banner Welcome & Quick Actions -->
-        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-sky-900 to-teal-900 text-white p-6 sm:p-8 shadow-xl">
-          <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <section class="clinical-sheet border-t-4 border-t-brand p-5 sm:p-6">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-sky-200 text-xs font-semibold border border-white/10 mb-3">
-                <i class="fa-solid fa-stethoscope"></i> Portal Perawat & Tenaga Medis
-              </div>
-              <h2 class="text-xl sm:text-3xl font-extrabold tracking-tight">
-                Selamat Bertugas, {{ currentUser?.name }}
-              </h2>
-              <p class="text-slate-300 text-xs sm:text-sm mt-1 max-w-2xl">
-                Pantau perkembangan ROM pasien dari perangkat SR Kit, kelola profil pasien, dan cetak QR Code agar pasien dapat memantau progres pribadinya.
+              <h2 class="fluid-h2 font-extrabold text-ink">Daftar & Evaluasi Pasien Rehabilitasi</h2>
+              <p class="text-sm text-muted mt-1">
+                Masuk sebagai {{ currentUser?.name }}. Pilih pasien untuk memeriksa tren alat, menulis evaluasi klinis, atau mencetak QR Portal Pasien.
               </p>
             </div>
-
-            <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 @click="openAddPatientModal"
-                class="min-h-[42px] px-4 py-2.5 bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm shadow-lg shadow-teal-500/20 transition flex items-center gap-2"
+                class="clinical-btn px-4 py-2 bg-brand hover:bg-brand-deep text-white font-bold text-sm flex items-center gap-2"
               >
-                <i class="fa-solid fa-user-plus"></i>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                  <circle cx="8.5" cy="7" r="4"/>
+                  <line x1="20" y1="8" x2="20" y2="14"/>
+                  <line x1="23" y1="11" x2="17" y2="11"/>
+                </svg>
                 <span>Tambah Pasien Baru</span>
               </button>
               <button
                 type="button"
                 @click="loadPatients"
-                class="min-h-[42px] px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-xs sm:text-sm border border-white/20 transition flex items-center gap-2"
+                :disabled="isLoading"
+                class="clinical-btn px-4 py-2 bg-paper hover:bg-tint text-ink font-bold text-sm border border-ctrlborder flex items-center gap-2 disabled:opacity-60"
               >
-                <i :class="['fa-solid fa-rotate', isLoading ? 'fa-spin' : '']"></i>
-                <span>Sinkronkan Data</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10"/>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                </svg>
+                <span>{{ isLoading ? 'Menyinkronkan...' : 'Sinkronkan Data' }}</span>
               </button>
             </div>
           </div>
-        </section>
 
-        <!-- 4 Summary Cards -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-          <div class="glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-sky-500">
-            <div class="flex justify-between items-start">
-              <div>
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Pasien</p>
-                <h3 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">{{ totalPatientsCount }}</h3>
-              </div>
-              <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg shrink-0">
-                <i class="fa-solid fa-users"></i>
-              </div>
+          <div class="mt-5 pt-4 border-t border-hairline grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <div class="px-3 py-2 rounded-lg bg-canvas border border-hairline">
+              <span class="text-xs font-semibold text-muted block">Total Pasien</span>
+              <span class="font-mono-num text-xl font-extrabold text-ink">{{ totalPatientsCount }}</span>
             </div>
-            <p class="text-[11px] text-slate-500 mt-2">Terdaftar di alat SR Kit</p>
-          </div>
-
-          <div class="glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-emerald-500">
-            <div class="flex justify-between items-start">
-              <div>
-                <p class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Stroke Ringan</p>
-                <h3 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">{{ countRingan }}</h3>
-              </div>
-              <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0">
-                <i class="fa-solid fa-person-walking"></i>
-              </div>
+            <div class="px-3 py-2 rounded-lg bg-canvas border border-hairline">
+              <span class="text-xs font-semibold text-muted block">Stroke Ringan</span>
+              <span class="font-mono-num text-xl font-extrabold text-brand-deep">{{ countRingan }}</span>
             </div>
-            <p class="text-[11px] text-slate-500 mt-2">Penguatan & kelenturan</p>
-          </div>
-
-          <div class="glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-amber-500">
-            <div class="flex justify-between items-start">
-              <div>
-                <p class="text-[11px] font-bold text-amber-600 uppercase tracking-wider">Stroke Sedang</p>
-                <h3 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">{{ countSedang }}</h3>
-              </div>
-              <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
-                <i class="fa-solid fa-hands-holding-circle"></i>
-              </div>
+            <div class="px-3 py-2 rounded-lg bg-canvas border border-hairline">
+              <span class="text-xs font-semibold text-muted block">Stroke Sedang</span>
+              <span class="font-mono-num text-xl font-extrabold text-ambermark">{{ countSedang }}</span>
             </div>
-            <p class="text-[11px] text-slate-500 mt-2">Latihan terbimbing</p>
-          </div>
-
-          <div class="glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-rose-500">
-            <div class="flex justify-between items-start">
-              <div>
-                <p class="text-[11px] font-bold text-rose-600 uppercase tracking-wider">Stroke Berat</p>
-                <h3 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">{{ countBerat }}</h3>
-              </div>
-              <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0">
-                <i class="fa-solid fa-wheelchair"></i>
-              </div>
+            <div class="px-3 py-2 rounded-lg bg-canvas border border-hairline">
+              <span class="text-xs font-semibold text-muted block">Stroke Berat</span>
+              <span class="font-mono-num text-xl font-extrabold text-rosemark">{{ countBerat }}</span>
             </div>
-            <p class="text-[11px] text-slate-500 mt-2">Mobilisasi pasif & sensorik</p>
           </div>
         </section>
 
-        <!-- Daftar Pasien (Card View di Mobile + Table View di Desktop) -->
-        <section class="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div
+          v-if="dashboardError"
+          role="alert"
+          class="p-4 rounded-xl bg-rosemark-soft border border-rosemark text-rosemark-ink flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div>
+            <p class="font-bold text-sm">Gagal memuat daftar pasien</p>
+            <p class="text-sm mt-0.5">{{ dashboardError }}</p>
+          </div>
+          <button
+            type="button"
+            @click="loadPatients"
+            class="clinical-btn px-4 py-2 bg-rosemark text-white font-bold text-sm shrink-0"
+          >
+            Coba Lagi
+          </button>
+        </div>
 
-          <!-- Toolbar -->
-          <div class="p-4 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50/50">
-            <div>
-              <h2 class="text-base sm:text-lg font-bold text-slate-900">Daftar Pasien Rehabilitasi</h2>
-              <p class="text-xs text-slate-500">Klik baris atau tombol Detail untuk membuka rekap alat, grafik ROM, & QR Portal Pasien</p>
+        <section class="clinical-sheet overflow-hidden">
+
+          <div class="p-4 sm:p-5 border-b border-hairline bg-canvas flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="relative w-full lg:w-80">
+              <label for="patient-search-input" class="sr-only">Cari nama, ID pasien, atau dokter penanggung jawab</label>
+              <input
+                id="patient-search-input"
+                type="text"
+                v-model="searchQuery"
+                placeholder="Cari nama, ID pasien, atau DPJP..."
+                class="w-full pl-3.5 pr-12 py-2.5 text-sm clinical-input"
+              />
+              <button
+                v-if="searchQuery"
+                type="button"
+                @click="searchQuery = ''"
+                aria-label="Hapus kata kunci pencarian"
+                class="absolute inset-y-0 right-0 min-w-[44px] flex items-center justify-center text-muted hover:text-ink text-xs font-bold"
+              >
+                Reset
+              </button>
             </div>
 
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div class="relative flex-grow sm:w-64">
-                <label for="patient-search-input" class="sr-only">Cari nama, ID pasien, atau dokter</label>
-                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                  <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                </span>
-                <input
-                  id="patient-search-input"
-                  type="text"
-                  v-model="searchQuery"
-                  placeholder="Cari nama atau ID..."
-                  class="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
-                />
-                <button
-                  v-if="searchQuery"
-                  type="button"
-                  @click="searchQuery = ''"
-                  aria-label="Hapus kata kunci pencarian"
-                  class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 hover:text-slate-700"
-                >
-                  <i class="fa-solid fa-circle-xmark text-xs"></i>
-                </button>
-              </div>
-
-              <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 overflow-x-auto">
-                <button
-                  v-for="cat in ['Semua', 'Ringan', 'Sedang', 'Berat']"
-                  :key="cat"
-                  type="button"
-                  @click="filterCategory = cat"
-                  :class="[
-                    'px-3 py-1.5 text-xs font-semibold rounded-lg transition whitespace-nowrap',
-                    filterCategory === cat ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  ]"
-                >
-                  {{ cat }}
-                </button>
-              </div>
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter kategori stroke">
+              <button
+                v-for="cat in ['Semua', 'Ringan', 'Sedang', 'Berat']"
+                :key="cat"
+                type="button"
+                @click="filterCategory = cat"
+                :class="[
+                  'clinical-chip-btn px-3.5 text-xs font-bold border',
+                  filterCategory === cat
+                    ? 'bg-brand text-white border-brand'
+                    : 'bg-paper text-ink border-ctrlborder hover:bg-tint'
+                ]"
+              >
+                {{ cat }}
+              </button>
             </div>
           </div>
 
-          <!-- Loading / Empty -->
-          <div v-if="isLoading && !patients.length" class="py-12 text-center text-slate-400">
-            <i class="fa-solid fa-circle-notch fa-spin text-2xl text-sky-600 mb-2"></i>
-            <p class="text-xs">Memuat data pasien...</p>
+          <div v-if="isLoading && !patients.length" class="py-12 px-4 text-center">
+            <p class="text-sm font-bold text-ink">Memuat daftar pasien dari Google Sheets...</p>
+            <p class="text-xs text-muted mt-1">Mengambil biodata dan status rehabilitasi terbaru.</p>
           </div>
 
-          <div v-else-if="!filteredPatients.length" class="py-12 px-4 text-center text-slate-400">
-            <i class="fa-regular fa-folder-open text-3xl mb-2 text-slate-300"></i>
-            <p class="text-sm font-semibold text-slate-600">Tidak ada pasien yang sesuai</p>
-            <p class="text-xs text-slate-400 mt-0.5">Coba ubah kata kunci pencarian atau filter kategori</p>
+          <div v-else-if="!filteredPatients.length" class="py-12 px-4 text-center">
+            <p class="text-sm font-bold text-ink">Tidak ada pasien yang cocok dengan filter ini</p>
+            <p class="text-xs text-muted mt-1">
+              {{ searchQuery || filterCategory !== 'Semua'
+                ? 'Ubah kata kunci atau kembalikan filter kategori ke Semua.'
+                : 'Klik Tambah Pasien Baru untuk mendaftarkan pasien pertama.' }}
+            </p>
             <button
               v-if="searchQuery || filterCategory !== 'Semua'"
               type="button"
               @click="resetTableFilters"
-              class="mt-3 px-4 py-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl border border-sky-200 transition"
+              class="mt-4 clinical-btn px-4 py-2 text-xs font-bold text-white bg-brand hover:bg-brand-deep"
             >
-              Reset Filter
+              Reset Filter Pencarian
             </button>
           </div>
 
           <template v-else>
-            <!-- MOBILE CARD LIST (< md) — semua aksi Detail, Edit & QR langsung terlihat tanpa scroll horizontal -->
-            <div class="md:hidden divide-y divide-slate-100">
+            <div class="md:hidden divide-y divide-hairline">
               <div v-for="patient in filteredPatients" :key="'mob-' + patient.id" class="p-4 space-y-3">
                 <div class="flex items-start justify-between gap-2">
                   <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-sm shrink-0">
-                      {{ patient.name?.charAt(0) || 'P' }}
+                    <div class="w-10 h-10 rounded-lg bg-brand-soft text-brand-deep border border-brand font-bold flex items-center justify-center text-xs shrink-0" aria-hidden="true">
+                      {{ getInitials(patient.name) }}
                     </div>
                     <div class="min-w-0">
-                      <p class="font-bold text-slate-900 text-sm truncate">{{ patient.name }}</p>
-                      <p class="text-xs text-slate-500">{{ patient.age }} Tahun • {{ patient.gender }}</p>
+                      <p class="font-bold text-ink text-sm truncate">{{ patient.name }}</p>
+                      <p class="text-xs text-muted">{{ patient.age }} Tahun · {{ patient.gender }}</p>
                     </div>
                   </div>
-                  <span class="font-mono text-xs font-bold bg-slate-100 px-2 py-1 rounded-md border border-slate-200 whitespace-nowrap shrink-0">
+                  <span class="font-mono-num text-xs font-bold bg-tint px-2 py-1 rounded border border-hairline whitespace-nowrap shrink-0">
                     {{ patient.id }}
                   </span>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 text-xs">
                   <span :class="[
-                    'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold',
-                    patient.strokeCategory === 'Ringan' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                    patient.strokeCategory === 'Sedang' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                    'bg-rose-50 text-rose-700 border border-rose-200'
+                    'px-2.5 py-0.5 rounded font-bold',
+                    patient.strokeCategory === 'Ringan' ? 'bg-brand-soft text-brand-deep' :
+                    patient.strokeCategory === 'Sedang' ? 'bg-ambermark-soft text-ambermark-ink' :
+                    'bg-rosemark-soft text-rosemark-ink'
                   ]">
                     Stroke {{ patient.strokeCategory }}
                   </span>
-                  <span :class="[
-                    'inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold',
-                    patient.exerciseStatus === 'Aktif' ? 'bg-emerald-100/70 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                  ]">
+                  <span class="px-2 py-0.5 rounded bg-tint text-ink font-semibold">
                     {{ patient.exerciseStatus }}
                   </span>
-                  <span class="text-slate-500">Target ROM: {{ patient.targetRom }}%</span>
+                  <span class="font-mono-num text-muted">Target {{ patient.targetRom }}%</span>
                 </div>
 
                 <div class="grid grid-cols-3 gap-2 pt-1">
                   <button
                     type="button"
                     @click="openPatientDetail(patient)"
-                    class="col-span-2 min-h-[42px] px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                    class="col-span-2 clinical-btn px-3 py-2 bg-brand hover:bg-brand-deep text-white text-xs font-bold"
                   >
-                    <i class="fa-solid fa-chart-line"></i>
-                    <span>Detail & Grafik</span>
+                    Buka Detail & Grafik
                   </button>
                   <button
                     type="button"
                     @click="openQrModal(patient)"
-                    class="min-h-[42px] px-3 py-2 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                    class="clinical-btn px-3 py-2 bg-paper hover:bg-tint text-brand-deep border border-ctrlborder text-xs font-bold"
                   >
-                    <i class="fa-solid fa-qrcode"></i>
-                    <span>QR</span>
+                    QR Portal
                   </button>
                 </div>
               </div>
             </div>
 
-            <!-- DESKTOP TABLE (>= md) -->
             <div class="hidden md:block overflow-x-auto">
-              <table class="w-full text-left border-collapse">
+              <table class="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <th class="py-3.5 px-5">ID Pasien</th>
-                    <th class="py-3.5 px-5">Nama & Biodata</th>
-                    <th class="py-3.5 px-5">Umur</th>
-                    <th class="py-3.5 px-5">Kategori Stroke</th>
-                    <th class="py-3.5 px-5">Penanggung Jawab</th>
-                    <th class="py-3.5 px-5">Status</th>
-                    <th class="py-3.5 px-5 text-center">Aksi</th>
+                  <tr class="bg-canvas border-b border-hairline text-xs font-bold text-muted">
+                    <th class="py-3 px-4">ID Pasien</th>
+                    <th class="py-3 px-4">Nama & Biodata</th>
+                    <th class="py-3 px-4">Kategori</th>
+                    <th class="py-3 px-4 hidden lg:table-cell">Penanggung Jawab</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-sm font-medium">
+                <tbody class="divide-y divide-hairline">
                   <tr
                     v-for="patient in filteredPatients"
                     :key="patient.id"
+                    tabindex="0"
+                    role="button"
+                    :aria-label="'Buka detail latihan ' + patient.name"
                     @click="openPatientDetail(patient)"
-                    class="hover:bg-sky-50/40 transition-colors cursor-pointer"
+                    @keydown.enter.prevent="openPatientDetail(patient)"
+                    @keydown.space.prevent="openPatientDetail(patient)"
+                    class="hover:bg-tint/60 cursor-pointer"
                   >
-                    <td class="py-4 px-5 font-mono text-xs font-bold text-slate-600 whitespace-nowrap">
-                      <span class="bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200 whitespace-nowrap">
+                    <td class="py-3.5 px-4 font-mono-num text-xs font-bold text-ink whitespace-nowrap">
+                      <span class="bg-tint px-2.5 py-1 rounded border border-hairline">
                         {{ patient.id }}
                       </span>
                     </td>
-                    <td class="py-4 px-5">
+                    <td class="py-3.5 px-4">
                       <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-full bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-xs shrink-0">
-                          {{ patient.name?.charAt(0) || 'P' }}
+                        <div class="w-9 h-9 rounded-lg bg-brand-soft text-brand-deep border border-brand font-bold flex items-center justify-center text-xs shrink-0" aria-hidden="true">
+                          {{ getInitials(patient.name) }}
                         </div>
                         <div>
-                          <p class="font-bold text-slate-800 leading-tight">{{ patient.name }}</p>
-                          <span class="text-xs text-slate-400 flex items-center gap-1">
-                            <i :class="patient.gender === 'Perempuan' ? 'fa-solid fa-venus text-pink-500' : 'fa-solid fa-mars text-blue-500'"></i>
-                            {{ patient.gender }}
-                          </span>
+                          <p class="font-bold text-ink leading-tight">{{ patient.name }}</p>
+                          <p class="text-xs text-muted mt-0.5">{{ patient.age }} Tahun · {{ patient.gender }}</p>
                         </div>
                       </div>
                     </td>
-                    <td class="py-4 px-5 text-slate-700 whitespace-nowrap">{{ patient.age }} Tahun</td>
-                    <td class="py-4 px-5 whitespace-nowrap">
+                    <td class="py-3.5 px-4 whitespace-nowrap">
                       <span
                         :class="[
-                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold',
-                          patient.strokeCategory === 'Ringan' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                          patient.strokeCategory === 'Sedang' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                          'bg-rose-50 text-rose-700 border border-rose-200'
+                          'inline-block px-2.5 py-1 rounded text-xs font-bold',
+                          patient.strokeCategory === 'Ringan' ? 'bg-brand-soft text-brand-deep' :
+                          patient.strokeCategory === 'Sedang' ? 'bg-ambermark-soft text-ambermark-ink' :
+                          'bg-rosemark-soft text-rosemark-ink'
                         ]"
                       >
-                        <i class="fa-solid fa-circle text-[6px]"></i>
                         {{ patient.strokeCategory }}
                       </span>
                     </td>
-                    <td class="py-4 px-5 text-xs text-slate-600">
-                      <div class="flex items-center gap-1.5">
-                        <i class="fa-solid fa-user-doctor text-sky-600"></i>
-                        <span>{{ patient.doctorInCharge }}</span>
-                      </div>
+                    <td class="py-3.5 px-4 text-xs text-muted hidden lg:table-cell">
+                      {{ patient.doctorInCharge }}
                     </td>
-                    <td class="py-4 px-5 whitespace-nowrap">
+                    <td class="py-3.5 px-4 whitespace-nowrap">
                       <span
                         :class="[
-                          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold',
-                          patient.exerciseStatus === 'Aktif' ? 'bg-emerald-100/70 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                          'inline-block px-2.5 py-1 rounded text-xs font-bold',
+                          patient.exerciseStatus === 'Aktif' ? 'bg-brand-soft text-brand-deep' : 'bg-tint text-muted'
                         ]"
                       >
-                        <span v-if="patient.exerciseStatus === 'Aktif'" class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot"></span>
                         {{ patient.exerciseStatus }}
                       </span>
                     </td>
-                    <td class="py-4 px-5 text-center" @click.stop>
-                      <div class="inline-flex items-center gap-1.5">
+                    <td class="py-3.5 px-4 text-right whitespace-nowrap" @click.stop>
+                      <div class="inline-flex items-center gap-2">
                         <button
                           type="button"
                           @click="openPatientDetail(patient)"
-                          class="px-3 py-1.5 bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white rounded-xl text-xs font-bold border border-sky-200 hover:border-transparent transition inline-flex items-center gap-1.5"
+                          class="clinical-btn px-3.5 py-2 bg-brand hover:bg-brand-deep text-white text-xs font-bold"
                         >
-                          <i class="fa-solid fa-chart-line"></i>
-                          <span>Detail</span>
+                          Detail
                         </button>
                         <button
                           type="button"
                           @click="openQrModal(patient)"
-                          :aria-label="'QR Code Portal untuk ' + patient.name"
-                          title="QR Code Portal Pasien"
-                          class="px-2.5 py-1.5 bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white rounded-xl text-xs font-bold border border-teal-200 hover:border-transparent transition inline-flex items-center gap-1"
+                          :aria-label="'Tampilkan QR Code Portal untuk ' + patient.name"
+                          class="clinical-btn px-3.5 py-2 bg-paper hover:bg-tint text-brand-deep border border-ctrlborder text-xs font-bold"
                         >
-                          <i class="fa-solid fa-qrcode"></i>
-                          <span>QR</span>
+                          QR
                         </button>
                       </div>
                     </td>
@@ -875,290 +913,283 @@
             </div>
           </template>
 
-          <div class="px-5 py-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+          <div class="px-5 py-3 bg-canvas border-t border-hairline flex items-center justify-between text-xs text-muted">
             <span>Menampilkan {{ filteredPatients.length }} dari {{ patients.length }} pasien</span>
-            <span>SR Kit Monitoring v2.0</span>
+            <span class="font-mono-num">SR-Kit Workspace</span>
           </div>
         </section>
 
       </main>
     </template>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL DETAIL PASIEN & REKAP HARIAN (PERAWAT / DOKTER)                 -->
-    <!-- ===================================================================== -->
     <div
       v-if="isPatientModalOpen"
+      id="patient-detail-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="patient-modal-title"
-      class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 overflow-y-auto bg-slate-900/60 backdrop-blur-sm print-modal-root"
+      class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 overflow-y-auto bg-ink/70 print-modal-root"
     >
-      <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-5xl my-auto max-h-[94vh] flex flex-col overflow-hidden modal-enter-active print-modal-card">
+      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-5xl my-auto max-h-[94vh] flex flex-col overflow-hidden modal-enter-active print-modal-card">
 
-        <!-- Header Modal (shrink-0 agar tidak pernah terpotong di mobile maupun desktop!) -->
-        <div class="shrink-0 p-4 sm:p-6 bg-gradient-to-r from-sky-900 via-slate-900 to-teal-900 text-white flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div class="shrink-0 p-4 sm:p-6 bg-brand-deep text-white flex flex-col sm:flex-row sm:items-start justify-between gap-3 on-dark">
           <div class="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-xl sm:text-2xl font-black text-sky-300 border border-white/20 shrink-0">
-              {{ selectedPatient?.name?.charAt(0) || 'P' }}
+            <div class="w-12 h-12 rounded-lg bg-paper text-brand-deep flex items-center justify-center text-base font-extrabold shrink-0" aria-hidden="true">
+              {{ getInitials(selectedPatient?.name || 'P') }}
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <h2 id="patient-modal-title" class="text-lg sm:text-2xl font-extrabold leading-tight">{{ selectedPatient?.name }}</h2>
-                <span class="font-mono text-xs px-2 py-0.5 rounded bg-white/20 text-sky-200 font-bold whitespace-nowrap">
+                <h2 id="patient-modal-title" class="text-lg sm:text-xl font-extrabold leading-tight">{{ selectedPatient?.name }}</h2>
+                <span class="font-mono-num text-xs px-2 py-0.5 rounded bg-paper/15 text-white font-semibold border border-white/25">
                   {{ selectedPatient?.id }}
                 </span>
-                <span
-                  :class="[
-                    'text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap',
-                    selectedPatient?.strokeCategory === 'Ringan' ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30' :
-                    selectedPatient?.strokeCategory === 'Sedang' ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' :
-                    'bg-rose-400/20 text-rose-300 border border-rose-400/30'
-                  ]"
-                >
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded bg-paper text-ink">
                   Stroke {{ selectedPatient?.strokeCategory }}
                 </span>
               </div>
-              <p class="text-xs text-slate-300 mt-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap">
-                <span><i class="fa-solid fa-cake-candles mr-1 text-sky-400"></i>{{ selectedPatient?.age }} Thn ({{ selectedPatient?.gender }})</span>
-                <span><i class="fa-solid fa-user-doctor mr-1 text-teal-400"></i>DPJP: {{ selectedPatient?.doctorInCharge }}</span>
-                <span><i class="fa-solid fa-bullseye mr-1 text-amber-400"></i>Target ROM: {{ selectedPatient?.targetRom }}%</span>
+              <p class="text-xs text-white/90 mt-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap">
+                <span>{{ selectedPatient?.age }} Thn ({{ selectedPatient?.gender }})</span>
+                <span aria-hidden="true">·</span>
+                <span>DPJP: {{ selectedPatient?.doctorInCharge }}</span>
+                <span aria-hidden="true">·</span>
+                <span>Target ROM: {{ selectedPatient?.targetRom }}%</span>
               </p>
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0 no-print self-end sm:self-start">
+          <div class="flex flex-wrap items-center gap-2 shrink-0 no-print self-end sm:self-start">
             <button
               type="button"
               @click="openEditPatientModal(selectedPatient)"
-              title="Ubah Profil Pasien"
-              aria-label="Ubah Profil Pasien"
-              class="min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-sky-200 hover:text-white hover:bg-white/10 rounded-xl transition flex items-center gap-1.5"
+              class="clinical-btn px-3 text-xs font-bold bg-paper text-ink hover:bg-tint"
             >
-              <i class="fa-solid fa-pen-to-square"></i>
-              <span class="hidden sm:inline">Edit</span>
+              Edit Profil
             </button>
             <button
               type="button"
               @click="openQrModal(selectedPatient)"
-              title="QR Code Portal Pasien"
-              aria-label="QR Code Portal Pasien"
-              class="min-w-[40px] min-h-[40px] px-2.5 text-xs font-semibold text-teal-200 hover:text-white hover:bg-white/10 rounded-xl transition flex items-center gap-1.5"
+              class="clinical-btn px-3 text-xs font-bold bg-paper text-ink hover:bg-tint"
             >
-              <i class="fa-solid fa-qrcode"></i>
-              <span class="hidden sm:inline">QR</span>
+              QR Portal
             </button>
             <button
               type="button"
               @click="refreshSelectedPatientLogs(false, 'exerciseChartCanvas')"
-              title="Muat Ulang Log"
               aria-label="Muat Ulang Log"
-              class="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition"
+              title="Muat Ulang Log"
+              class="clinical-btn px-3 text-xs font-bold bg-brand text-white border border-white/40 hover:bg-paper hover:text-ink"
             >
-              <i class="fa-solid fa-rotate"></i>
+              Muat Ulang
             </button>
             <button
               type="button"
               @click="printPatientReport"
-              title="Cetak Ringkasan"
               aria-label="Cetak Ringkasan"
-              class="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition"
+              title="Cetak Ringkasan"
+              class="clinical-btn px-3 text-xs font-bold bg-brand text-white border border-white/40 hover:bg-paper hover:text-ink"
             >
-              <i class="fa-solid fa-print"></i>
+              Cetak
             </button>
             <button
               type="button"
               @click="closePatientDetail"
-              title="Tutup Modal"
-              aria-label="Tutup Modal"
-              class="min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition"
+              aria-label="Tutup Modal Detail Pasien"
+              class="clinical-btn px-3 text-xs font-bold bg-rosemark text-white hover:opacity-90"
             >
-              <i class="fa-solid fa-xmark text-lg"></i>
+              Tutup
             </button>
           </div>
         </div>
 
-        <!-- Body Modal Scrollable -->
-        <div class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-grow bg-slate-50/50 print-modal-body">
+        <div class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-grow bg-canvas print-modal-body">
 
-          <!-- 4 Quick Stats -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
-              <span class="text-[11px] font-bold text-slate-400 uppercase">ROM Rata-rata</span>
-              <p class="text-xl font-extrabold text-teal-600 mt-0.5">{{ averageRom }}%</p>
+            <div class="clinical-sheet p-3.5">
+              <p class="text-xs font-bold text-muted">ROM Rata-rata</p>
+              <p class="text-xl font-mono-num font-extrabold text-brand-deep mt-0.5">{{ averageRom }}%</p>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
-              <span class="text-[11px] font-bold text-slate-400 uppercase">Total Menit</span>
-              <p class="text-xl font-extrabold text-sky-600 mt-0.5">{{ totalMinutesTrained }} Menit</p>
+            <div class="clinical-sheet p-3.5">
+              <p class="text-xs font-bold text-muted">Total Durasi Alat</p>
+              <p class="text-xl font-mono-num font-extrabold text-ink mt-0.5">{{ totalMinutesTrained }} mnt</p>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
-              <span class="text-[11px] font-bold text-slate-400 uppercase">Jumlah Sesi</span>
-              <p class="text-xl font-extrabold text-slate-800 mt-0.5">{{ dailyLogs.length }} Sesi</p>
+            <div class="clinical-sheet p-3.5">
+              <p class="text-xs font-bold text-muted">Jumlah Sesi</p>
+              <p class="text-xl font-mono-num font-extrabold text-ink mt-0.5">{{ dailyLogs.length }}</p>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
-              <span class="text-[11px] font-bold text-slate-400 uppercase">Target ROM</span>
-              <p class="text-xl font-extrabold text-amber-600 mt-0.5">{{ selectedPatient?.targetRom }}%</p>
+            <div class="clinical-sheet p-3.5">
+              <p class="text-xs font-bold text-muted">Target Terapis</p>
+              <p class="text-xl font-mono-num font-extrabold text-ambermark mt-0.5">{{ selectedPatient?.targetRom }}%</p>
             </div>
           </div>
 
-          <!-- Rincian 5 Gerakan dari Alat SR-KIT (jika sudah ada log alat) -->
-          <div v-if="latestHardwareSession" class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div v-if="latestHardwareSession" class="clinical-sheet p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline">
+              <h3 class="text-sm font-extrabold text-ink">Sesi Alat SR-Kit Terakhir</h3>
+              <span class="font-mono-num text-xs font-bold text-brand-deep bg-brand-soft px-2.5 py-1 rounded">
+                Peak ROM: {{ latestHardwareSession.hw.peakRomDeg || '-' }}° · Patuh: {{ latestHardwareSession.hw.complianceScore }}%
+              </span>
+            </div>
+            <div class="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div
+                v-for="axis in latestMovementAxes"
+                :key="'modal-' + axis.key"
+                :class="[
+                  'p-2.5 rounded-lg border text-center',
+                  axis.reps === 0 ? 'bg-ambermark-soft border-ambermark' : 'bg-canvas border-hairline'
+                ]"
+              >
+                <p class="text-xs font-semibold text-muted">{{ axis.label }}</p>
+                <p :class="['text-base font-mono-num font-extrabold mt-0.5', axis.reps === 0 ? 'text-ambermark-ink' : 'text-ink']">
+                  {{ axis.reps }} rep
+                </p>
+                <p v-if="axis.reps === 0" class="text-[11px] font-bold text-ambermark-ink mt-0.5">Belum ada</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="clinical-sheet p-4 sm:p-5">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h4 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-microchip text-teal-600"></i>
-                <span>Sesi Alat SR-KIT Terakhir</span>
-              </h4>
-              <span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
-                Peak ROM: {{ latestHardwareSession.hw.peakRomDeg || '-' }}° • Kepatuhan: {{ latestHardwareSession.hw.complianceScore }}%
-              </span>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-center">
-                <p class="text-[11px] text-slate-500">Fleksi</p>
-                <p class="text-base font-extrabold text-sky-700">{{ latestHardwareSession.hw.fleksiReps }} rep</p>
-              </div>
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-center">
-                <p class="text-[11px] text-slate-500">Ekstensi</p>
-                <p class="text-base font-extrabold text-teal-700">{{ latestHardwareSession.hw.ekstensiReps }} rep</p>
-              </div>
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-center">
-                <p class="text-[11px] text-slate-500">Abduksi</p>
-                <p class="text-base font-extrabold text-emerald-700">{{ latestHardwareSession.hw.abduksiReps }} rep</p>
-              </div>
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-center">
-                <p class="text-[11px] text-slate-500">Aduksi</p>
-                <p class="text-base font-extrabold text-amber-700">{{ latestHardwareSession.hw.aduksiReps }} rep</p>
-              </div>
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-center col-span-2 sm:col-span-1">
-                <p class="text-[11px] text-slate-500">Rotasi</p>
-                <p class="text-base font-extrabold text-indigo-700">{{ latestHardwareSession.hw.rotasiReps }} rep</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Chart.js Dual Axis -->
-          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <h4 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <i class="fa-solid fa-chart-area text-sky-600"></i>
-                  <span>Grafik Tren Durasi & Capaian ROM (7 Sesi Terakhir)</span>
-                </h4>
-                <p class="text-xs text-slate-500">Korelasi antara durasi latihan dan capaian Range of Motion</p>
+                <h3 class="text-sm font-extrabold text-ink">Capaian ROM vs Target {{ selectedPatient?.targetRom || 85 }}% per Sesi</h3>
+                <p class="text-xs text-muted">Durasi latihan (menit) dibandingkan persentase capaian ROM</p>
               </div>
-              <span class="text-xs bg-sky-50 text-sky-700 px-2.5 py-1 rounded-md font-semibold border border-sky-200 whitespace-nowrap shrink-0">
-                Dual Axis Metric
-              </span>
+              <div class="inline-flex flex-wrap rounded-lg border border-ctrlborder p-0.5 bg-tint max-w-full" role="group" aria-label="Rentang grafik modal">
+                <button
+                  v-for="opt in [{k: '7', l: '7 Terbaru'}, {k: '14', l: '14 Sesi'}, {k: 'all', l: 'Semua'}]"
+                  :key="'m-' + opt.k"
+                  type="button"
+                  @click="setChartRange(opt.k)"
+                  :class="[
+                    'clinical-chip-btn px-3 text-xs font-bold',
+                    chartRange === opt.k ? 'bg-brand text-white' : 'text-ink hover:bg-paper'
+                  ]"
+                >
+                  {{ opt.l }}
+                </button>
+              </div>
             </div>
             <div class="chart-container">
               <canvas id="exerciseChartCanvas"></canvas>
             </div>
           </div>
 
-          <!-- Form Catatan Klinis Perawat / Dokter -->
-          <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm no-print">
-            <div class="flex items-center gap-2 mb-3">
-              <div class="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center text-xs shrink-0">
-                <i class="fa-solid fa-notes-medical"></i>
-              </div>
-              <h4 class="text-sm font-bold text-slate-900">Input Evaluasi Klinis Tambahan (Perawat / Dokter)</h4>
-            </div>
+          <div class="clinical-sheet p-4 sm:p-5 no-print">
+            <h3 class="text-sm font-extrabold text-ink mb-3">Tambah Catatan Evaluasi Klinis</h3>
 
             <form @submit.prevent="submitDailyLog" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div>
-                <label for="log-date" class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tanggal</label>
-                <input id="log-date" type="date" v-model="logForm.date" required class="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50" />
+                <label for="log-date" class="block text-xs font-bold text-ink mb-1">Tanggal</label>
+                <input id="log-date" type="date" v-model="logForm.date" required class="w-full text-xs px-3 py-2 clinical-input" />
               </div>
               <div>
-                <label for="log-duration" class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Durasi (Menit)</label>
-                <input id="log-duration" type="number" v-model.number="logForm.durationMinutes" min="1" max="240" required class="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50" />
+                <label for="log-duration" class="block text-xs font-bold text-ink mb-1">Durasi (Menit)</label>
+                <input id="log-duration" type="number" v-model.number="logForm.durationMinutes" min="1" max="240" required class="w-full text-xs px-3 py-2 clinical-input" />
               </div>
               <div>
-                <label for="log-rom" class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Capaian ROM (%)</label>
-                <input id="log-rom" type="number" v-model.number="logForm.romPercentage" min="0" max="100" required class="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50" />
+                <label for="log-rom" class="block text-xs font-bold text-ink mb-1">Capaian ROM (%)</label>
+                <input id="log-rom" type="number" v-model.number="logForm.romPercentage" min="0" max="100" required class="w-full text-xs px-3 py-2 clinical-input" />
               </div>
               <div>
-                <label for="log-session" class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Sesi</label>
-                <select id="log-session" v-model="logForm.session" class="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50">
-                  <option value="Pagi">Pagi (08:00 - 11:00)</option>
-                  <option value="Siang">Siang (11:00 - 14:00)</option>
-                  <option value="Sore">Sore (15:00 - 18:00)</option>
+                <label for="log-session" class="block text-xs font-bold text-ink mb-1">Sesi</label>
+                <select id="log-session" v-model="logForm.session" class="w-full text-xs px-3 py-2 clinical-input">
+                  <option value="Pagi">Pagi</option>
+                  <option value="Siang">Siang</option>
+                  <option value="Sore">Sore</option>
                 </select>
               </div>
               <div class="flex items-end">
                 <button
                   type="submit"
                   :disabled="isSubmittingLog"
-                  class="w-full min-h-[38px] py-2 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 transition flex items-center justify-center gap-1.5"
+                  class="w-full clinical-btn px-4 py-2 bg-brand hover:bg-brand-deep text-white text-xs font-bold disabled:opacity-60"
                 >
-                  <i v-if="isSubmittingLog" class="fa-solid fa-circle-notch fa-spin"></i>
-                  <i v-else class="fa-solid fa-floppy-disk"></i>
-                  <span>Simpan Rekap</span>
+                  {{ isSubmittingLog ? 'Menyimpan...' : 'Simpan Evaluasi' }}
                 </button>
               </div>
               <div class="sm:col-span-2 lg:col-span-5">
-                <label for="log-notes" class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Catatan Evaluasi Klinis</label>
-                <input id="log-notes" type="text" v-model="logForm.notes" placeholder="Misal: fleksi siku bertambah baik, tidak tampak kelelahan..." class="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50" />
+                <label for="log-notes" class="block text-xs font-bold text-ink mb-1">Catatan Klinis</label>
+                <input id="log-notes" type="text" v-model="logForm.notes" placeholder="Contoh: rentang gerak siku membaik, tanpa keluhan nyeri." class="w-full text-xs px-3 py-2 clinical-input" />
               </div>
             </form>
           </div>
 
-          <!-- Tabel Riwayat -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
-              <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-                <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
-                <span>Tabel Riwayat Rekap Latihan SR Kit</span>
-              </h4>
-              <span class="text-xs font-semibold text-slate-400">{{ dailyLogs.length }} Catatan</span>
+          <div class="clinical-sheet overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-hairline bg-tint flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-ink">Riwayat Sesi & Catatan</h3>
+              <span class="font-mono-num text-xs font-bold text-ink">{{ orderedDailyLogs.length }} Catatan</span>
             </div>
 
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold">
+                <thead class="bg-canvas border-b border-hairline text-muted font-bold">
                   <tr>
-                    <th class="py-3 px-4">Tanggal</th>
+                    <th class="py-3 px-4">Tanggal & Jam</th>
                     <th class="py-3 px-4">Sesi</th>
                     <th class="py-3 px-4">Durasi</th>
-                    <th class="py-3 px-4">Capaian ROM</th>
-                    <th class="py-3 px-4">Catatan / Hasil Alat</th>
-                    <th class="py-3 px-4">Dicatat Oleh</th>
+                    <th class="py-3 px-4">ROM</th>
+                    <th class="py-3 px-4">Ringkasan Gerakan / Catatan</th>
+                    <th class="py-3 px-4 hidden lg:table-cell">Dicatat Oleh</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-slate-700">
-                  <tr v-if="!dailyLogs.length">
-                    <td colspan="6" class="py-8 text-center text-slate-400">
+                <tbody class="divide-y divide-hairline text-ink">
+                  <tr v-if="!orderedDailyLogs.length">
+                    <td colspan="6" class="py-8 text-center text-muted">
                       Belum ada rekapan latihan untuk pasien ini. Kirim sesi dari Station atau tambahkan evaluasi medis di atas.
                     </td>
                   </tr>
-                  <tr v-for="log in dailyLogs" :key="log.id" class="hover:bg-slate-50/60 transition">
-                    <td class="py-3 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">{{ String(log.date).split('T')[0] }}</td>
-                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">{{ log.session }}</span></td>
-                    <td class="py-3 px-4 font-bold text-sky-600 whitespace-nowrap">{{ log.durationMinutes }} Menit</td>
-                    <td class="py-3 px-4">
-                      <div class="flex items-center gap-2">
-                        <div class="w-16 h-2 rounded-full bg-slate-200 overflow-hidden">
-                          <div class="h-full bg-teal-500 rounded-full" :style="{ width: Math.min(100, Number(log.romPercentage) || 0) + '%' }"></div>
-                        </div>
-                        <span class="font-extrabold text-teal-700">{{ log.romPercentage }}%</span>
-                      </div>
+                  <tr v-for="log in displayedDailyLogs" :key="log.id" class="hover:bg-canvas">
+                    <td class="py-3 px-4 font-mono-num font-bold whitespace-nowrap">
+                      {{ formatFullDate(log.date) }}
+                      <span v-if="formatLocalTime(log.createdAt)" class="block text-muted font-normal mt-0.5">{{ formatLocalTime(log.createdAt) }} WIB</span>
                     </td>
-                    <td class="py-3 px-4 text-slate-600 max-w-xs">{{ log.notes }}</td>
-                    <td class="py-3 px-4 text-slate-500">{{ log.recordedBy }}</td>
+                    <td class="py-3 px-4">
+                      <span class="px-2 py-0.5 rounded bg-tint border border-hairline font-semibold">{{ log.session }}</span>
+                    </td>
+                    <td class="py-3 px-4 font-mono-num font-bold whitespace-nowrap">{{ log.durationMinutes }} mnt</td>
+                    <td class="py-3 px-4 font-mono-num font-bold text-brand-deep whitespace-nowrap">{{ log.romPercentage }}%</td>
+                    <td class="py-3 px-4">
+                      <div v-if="formatConciseSummary(log).isHardware" class="space-y-0.5">
+                        <p class="font-mono-num font-semibold text-ink">{{ formatConciseSummary(log).axesText }}</p>
+                        <p class="text-muted">{{ formatConciseSummary(log).peakText }} · {{ formatConciseSummary(log).complianceText }}</p>
+                      </div>
+                      <span v-else class="text-muted">{{ formatConciseSummary(log).text }}</span>
+                    </td>
+                    <td class="py-3 px-4 text-muted hidden lg:table-cell">{{ log.recordedBy }}</td>
                   </tr>
                 </tbody>
               </table>
+            </div>
+
+            <div v-if="orderedDailyLogs.length > 10" class="px-5 py-3 border-t border-hairline bg-canvas flex flex-wrap items-center justify-between gap-2 no-print">
+              <span class="text-xs text-muted">Menampilkan {{ displayedDailyLogs.length }} dari {{ orderedDailyLogs.length }}</span>
+              <div class="flex gap-2">
+                <button
+                  v-if="visibleLogLimit < orderedDailyLogs.length"
+                  type="button"
+                  @click="showMoreLogs"
+                  class="clinical-btn px-3 py-1.5 bg-paper text-ink text-xs font-bold border border-ctrlborder"
+                >
+                  +10 Lagi
+                </button>
+                <button
+                  v-if="visibleLogLimit > 10"
+                  type="button"
+                  @click="collapseLogs"
+                  class="clinical-btn px-3 py-1.5 bg-paper text-ink text-xs font-bold border border-ctrlborder"
+                >
+                  Ringkas
+                </button>
+              </div>
             </div>
           </div>
 
         </div>
 
-        <!-- Footer Modal (shrink-0) -->
-        <div class="shrink-0 p-4 bg-white border-t border-slate-200 flex justify-end gap-2 no-print">
+        <div class="shrink-0 p-4 bg-paper border-t border-hairline flex justify-end no-print">
           <button
             type="button"
             @click="closePatientDetail"
-            class="min-h-[40px] px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition"
+            class="clinical-btn px-5 py-2 bg-tint hover:bg-hairline text-ink font-bold text-xs border border-ctrlborder"
           >
             Tutup
           </button>
@@ -1167,41 +1198,36 @@
       </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL TAMBAH PASIEN BARU                                              -->
-    <!-- ===================================================================== -->
     <div
       v-if="isAddPatientModalOpen"
+      id="add-patient-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-patient-title"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 overflow-y-auto"
     >
-      <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg my-auto overflow-hidden modal-enter-active">
-        <div class="p-5 bg-gradient-to-r from-sky-700 to-teal-700 text-white flex items-center justify-between">
-          <h3 id="add-patient-title" class="text-base font-bold flex items-center gap-2">
-            <i class="fa-solid fa-user-plus"></i>
-            <span>Pendaftaran Pasien SR Kit Baru</span>
-          </h3>
-          <button type="button" @click="isAddPatientModalOpen = false" aria-label="Tutup modal pendaftaran pasien" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-white/80 hover:text-white rounded-xl hover:bg-white/10 transition">
-            <i class="fa-solid fa-xmark text-lg"></i>
+      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-lg my-auto overflow-hidden modal-enter-active">
+        <div class="p-5 bg-brand-deep text-white flex items-center justify-between on-dark">
+          <h3 id="add-patient-title" class="text-base font-extrabold">Pendaftaran Pasien SR-Kit Baru</h3>
+          <button type="button" @click="closeAddPatientModal" aria-label="Tutup modal pendaftaran pasien" class="clinical-btn px-3 text-xs font-bold text-white hover:bg-white/15">
+            Tutup
           </button>
         </div>
 
         <form @submit.prevent="submitNewPatient" class="p-6 space-y-4">
           <div>
-            <label for="add-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Lengkap Pasien</label>
-            <input id="add-name" type="text" v-model="patientForm.name" required placeholder="Contoh: Bambang Hermanto" class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50" />
+            <label for="add-name" class="block text-xs font-bold text-ink mb-1">Nama Lengkap Pasien</label>
+            <input id="add-name" type="text" v-model="patientForm.name" required placeholder="Masukkan nama lengkap pasien" class="w-full text-sm px-3 py-2 clinical-input" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="add-age" class="block text-xs font-bold text-slate-700 uppercase mb-1">Umur (Tahun)</label>
-              <input id="add-age" type="number" v-model.number="patientForm.age" min="1" max="120" required class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50" />
+              <label for="add-age" class="block text-xs font-bold text-ink mb-1">Umur (Tahun)</label>
+              <input id="add-age" type="number" v-model.number="patientForm.age" min="1" max="120" required class="w-full text-sm px-3 py-2 clinical-input" />
             </div>
             <div>
-              <label for="add-gender" class="block text-xs font-bold text-slate-700 uppercase mb-1">Jenis Kelamin</label>
-              <select id="add-gender" v-model="patientForm.gender" class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50">
+              <label for="add-gender" class="block text-xs font-bold text-ink mb-1">Jenis Kelamin</label>
+              <select id="add-gender" v-model="patientForm.gender" class="w-full text-sm px-3 py-2 clinical-input">
                 <option value="Laki-laki">Laki-laki</option>
                 <option value="Perempuan">Perempuan</option>
               </select>
@@ -1210,78 +1236,72 @@
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="add-category" class="block text-xs font-bold text-slate-700 uppercase mb-1">Kategori Stroke</label>
-              <select id="add-category" v-model="patientForm.strokeCategory" class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50">
+              <label for="add-category" class="block text-xs font-bold text-ink mb-1">Kategori Stroke</label>
+              <select id="add-category" v-model="patientForm.strokeCategory" class="w-full text-sm px-3 py-2 clinical-input">
                 <option value="Ringan">Ringan</option>
                 <option value="Sedang">Sedang</option>
                 <option value="Berat">Berat</option>
               </select>
             </div>
             <div>
-              <label for="add-target-rom" class="block text-xs font-bold text-slate-700 uppercase mb-1">Target ROM (%)</label>
-              <input id="add-target-rom" type="number" v-model.number="patientForm.targetRom" min="10" max="100" required class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50" />
+              <label for="add-target-rom" class="block text-xs font-bold text-ink mb-1">Target ROM (%)</label>
+              <input id="add-target-rom" type="number" v-model.number="patientForm.targetRom" min="10" max="100" required class="w-full text-sm px-3 py-2 clinical-input" />
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="add-doctor" class="block text-xs font-bold text-slate-700 uppercase mb-1">Penanggung Jawab</label>
-              <input id="add-doctor" type="text" v-model="patientForm.doctorInCharge" required class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50" />
+              <label for="add-doctor" class="block text-xs font-bold text-ink mb-1">Dokter Penanggung Jawab</label>
+              <input id="add-doctor" type="text" v-model="patientForm.doctorInCharge" required class="w-full text-sm px-3 py-2 clinical-input" />
             </div>
             <div>
-              <label for="add-pin" class="block text-xs font-bold text-slate-700 uppercase mb-1">PIN Login Pasien</label>
-              <input id="add-pin" type="text" v-model="patientForm.patientPin" required placeholder="123456" class="w-full text-sm font-mono py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50" />
+              <label for="add-pin" class="block text-xs font-bold text-ink mb-1">PIN Login Pasien</label>
+              <input id="add-pin" type="text" v-model="patientForm.patientPin" required placeholder="123456" class="w-full text-sm font-mono-num px-3 py-2 clinical-input" />
             </div>
           </div>
 
-          <div class="pt-4 flex justify-end gap-2 border-t border-slate-100">
-            <button type="button" @click="isAddPatientModalOpen = false" class="min-h-[40px] px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+          <div class="pt-4 flex justify-end gap-2 border-t border-hairline">
+            <button type="button" @click="closeAddPatientModal" class="clinical-btn px-4 py-2 text-xs font-bold text-ink bg-paper hover:bg-tint border border-ctrlborder">
               Batal
             </button>
-            <button type="submit" :disabled="isSubmittingPatient" class="min-h-[40px] px-5 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-md shadow-sky-600/20 transition flex items-center gap-1.5">
-              <i v-if="isSubmittingPatient" class="fa-solid fa-circle-notch fa-spin"></i>
-              <span v-else>Daftarkan Pasien</span>
+            <button type="submit" :disabled="isSubmittingPatient" class="clinical-btn px-5 py-2 text-xs font-bold bg-brand hover:bg-brand-deep text-white">
+              {{ isSubmittingPatient ? 'Menyimpan...' : 'Daftarkan Pasien' }}
             </button>
           </div>
         </form>
       </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL EDIT PROFIL PASIEN                                              -->
-    <!-- ===================================================================== -->
     <div
       v-if="isEditPatientModalOpen"
+      id="edit-patient-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-patient-title"
-      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink/70 overflow-y-auto"
     >
-      <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg my-auto overflow-hidden modal-enter-active">
-        <div class="p-5 bg-gradient-to-r from-slate-900 to-sky-800 text-white flex items-center justify-between">
-          <h3 id="edit-patient-title" class="text-base font-bold flex items-center gap-2">
-            <i class="fa-solid fa-user-pen"></i>
-            <span>Edit Profil Pasien ({{ editPatientForm.id }})</span>
-          </h3>
-          <button type="button" @click="isEditPatientModalOpen = false" aria-label="Tutup modal edit pasien" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-white/80 hover:text-white rounded-xl hover:bg-white/10 transition">
-            <i class="fa-solid fa-xmark text-lg"></i>
+      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-lg my-auto overflow-hidden modal-enter-active">
+        <div class="p-5 bg-brand-deep text-white flex items-center justify-between on-dark">
+          <h3 id="edit-patient-title" class="text-base font-extrabold">Edit Profil Pasien ({{ editPatientForm.id }})</h3>
+          <button type="button" @click="closeEditPatientModal" aria-label="Tutup modal edit pasien" class="clinical-btn px-3 text-xs font-bold text-white hover:bg-white/15">
+            Tutup
           </button>
         </div>
 
         <form @submit.prevent="submitEditPatient" class="p-6 space-y-4">
           <div>
-            <label for="edit-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Nama Lengkap Pasien</label>
-            <input id="edit-name" type="text" v-model="editPatientForm.name" required class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50" />
+            <label for="edit-name" class="block text-xs font-bold text-ink mb-1">Nama Lengkap Pasien</label>
+            <input id="edit-name" type="text" v-model="editPatientForm.name" required class="w-full text-sm px-3 py-2 clinical-input" />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="edit-age" class="block text-xs font-bold text-slate-700 uppercase mb-1">Umur (Tahun)</label>
-              <input id="edit-age" type="number" v-model.number="editPatientForm.age" min="1" max="120" required class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50" />
+              <label for="edit-age" class="block text-xs font-bold text-ink mb-1">Umur (Tahun)</label>
+              <input id="edit-age" type="number" v-model.number="editPatientForm.age" min="1" max="120" required class="w-full text-sm px-3 py-2 clinical-input" />
             </div>
             <div>
-              <label for="edit-gender" class="block text-xs font-bold text-slate-700 uppercase mb-1">Jenis Kelamin</label>
-              <select id="edit-gender" v-model="editPatientForm.gender" class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50">
+              <label for="edit-gender" class="block text-xs font-bold text-ink mb-1">Jenis Kelamin</label>
+              <select id="edit-gender" v-model="editPatientForm.gender" class="w-full text-sm px-3 py-2 clinical-input">
                 <option value="Laki-laki">Laki-laki</option>
                 <option value="Perempuan">Perempuan</option>
               </select>
@@ -1290,87 +1310,80 @@
 
           <div class="grid grid-cols-3 gap-3">
             <div>
-              <label for="edit-category" class="block text-xs font-bold text-slate-700 uppercase mb-1">Stroke</label>
-              <select id="edit-category" v-model="editPatientForm.strokeCategory" class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50">
+              <label for="edit-category" class="block text-xs font-bold text-ink mb-1">Stroke</label>
+              <select id="edit-category" v-model="editPatientForm.strokeCategory" class="w-full text-sm px-3 py-2 clinical-input">
                 <option value="Ringan">Ringan</option>
                 <option value="Sedang">Sedang</option>
                 <option value="Berat">Berat</option>
               </select>
             </div>
             <div>
-              <label for="edit-status" class="block text-xs font-bold text-slate-700 uppercase mb-1">Status</label>
-              <select id="edit-status" v-model="editPatientForm.exerciseStatus" class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50">
+              <label for="edit-status" class="block text-xs font-bold text-ink mb-1">Status</label>
+              <select id="edit-status" v-model="editPatientForm.exerciseStatus" class="w-full text-sm px-3 py-2 clinical-input">
                 <option value="Aktif">Aktif</option>
                 <option value="Istirahat">Istirahat</option>
               </select>
             </div>
             <div>
-              <label for="edit-target" class="block text-xs font-bold text-slate-700 uppercase mb-1">Target ROM %</label>
-              <input id="edit-target" type="number" v-model.number="editPatientForm.targetRom" min="10" max="100" required class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50" />
+              <label for="edit-target" class="block text-xs font-bold text-ink mb-1">Target ROM %</label>
+              <input id="edit-target" type="number" v-model.number="editPatientForm.targetRom" min="10" max="100" required class="w-full text-sm px-3 py-2 clinical-input" />
             </div>
           </div>
 
           <div>
-            <label for="edit-doctor" class="block text-xs font-bold text-slate-700 uppercase mb-1">Penanggung Jawab</label>
-            <input id="edit-doctor" type="text" v-model="editPatientForm.doctorInCharge" required class="w-full text-sm py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50" />
+            <label for="edit-doctor" class="block text-xs font-bold text-ink mb-1">Penanggung Jawab</label>
+            <input id="edit-doctor" type="text" v-model="editPatientForm.doctorInCharge" required class="w-full text-sm px-3 py-2 clinical-input" />
           </div>
 
-          <div class="pt-4 flex justify-end gap-2 border-t border-slate-100">
-            <button type="button" @click="isEditPatientModalOpen = false" class="min-h-[40px] px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+          <div class="pt-4 flex justify-end gap-2 border-t border-hairline">
+            <button type="button" @click="closeEditPatientModal" class="clinical-btn px-4 py-2 text-xs font-bold text-ink bg-paper hover:bg-tint border border-ctrlborder">
               Batal
             </button>
-            <button type="submit" :disabled="isUpdatingPatient" class="min-h-[40px] px-5 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-md transition flex items-center gap-1.5">
-              <i v-if="isUpdatingPatient" class="fa-solid fa-circle-notch fa-spin"></i>
-              <span v-else>Simpan Perubahan</span>
+            <button type="submit" :disabled="isUpdatingPatient" class="clinical-btn px-5 py-2 text-xs font-bold bg-brand hover:bg-brand-deep text-white">
+              {{ isUpdatingPatient ? 'Menyimpan...' : 'Simpan Perubahan' }}
             </button>
           </div>
         </form>
       </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL QR CODE PORTAL PASIEN                                           -->
-    <!-- ===================================================================== -->
     <div
       v-if="isQrModalOpen"
+      id="qr-modal-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="qr-modal-title"
-      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink/70 overflow-y-auto"
     >
-      <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md my-auto overflow-hidden modal-enter-active">
-        <div class="p-5 bg-gradient-to-r from-teal-800 to-sky-900 text-white flex items-center justify-between">
-          <h3 id="qr-modal-title" class="text-base font-bold flex items-center gap-2">
-            <i class="fa-solid fa-qrcode"></i>
-            <span>QR Portal Pasien</span>
-          </h3>
-          <button type="button" @click="isQrModalOpen = false" aria-label="Tutup modal QR Code" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-white/80 hover:text-white rounded-xl hover:bg-white/10 transition">
-            <i class="fa-solid fa-xmark text-lg"></i>
+      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-md my-auto overflow-hidden modal-enter-active">
+        <div class="p-5 bg-brand-deep text-white flex items-center justify-between on-dark">
+          <h3 id="qr-modal-title" class="text-base font-extrabold">QR Portal Pasien</h3>
+          <button type="button" @click="closeQrModal" aria-label="Tutup modal QR Code" class="clinical-btn px-3 text-xs font-bold text-white hover:bg-white/15">
+            Tutup
           </button>
         </div>
 
         <div class="p-6 text-center space-y-4">
           <div>
-            <p class="text-base font-extrabold text-slate-900">{{ qrModalPatient?.name }}</p>
-            <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-sky-100 text-sky-800 inline-block mt-1">
+            <p class="text-base font-extrabold text-ink">{{ qrModalPatient?.name }}</p>
+            <span class="font-mono-num text-xs font-bold px-2.5 py-1 rounded bg-brand-soft text-brand-deep inline-block mt-1">
               {{ qrModalPatient?.id }}
             </span>
           </div>
 
-          <div class="mx-auto w-52 h-52 p-3 bg-white rounded-2xl border-2 border-slate-200 shadow-inner flex items-center justify-center" v-html="qrSvgMarkup"></div>
+          <div class="mx-auto w-52 h-52 p-3 bg-paper rounded-lg border-2 border-ctrlborder flex items-center justify-center" v-html="qrSvgMarkup"></div>
 
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-1.5">
-            <p class="text-[11px] font-bold text-slate-500 uppercase">Link Portal Pasien</p>
-            <p class="font-mono text-xs text-sky-700 break-all">{{ qrPortalUrl }}</p>
-            <p class="text-[11px] text-slate-500">Scan QR ini atau QR di layar Station Mega, lalu masuk sebagai Pasien memakai ID <strong>{{ qrModalPatient?.id }}</strong>.</p>
+          <div class="p-3 rounded-lg bg-canvas border border-hairline text-left space-y-1">
+            <p class="text-xs font-bold text-ink">Link Portal Pasien</p>
+            <p class="font-mono-num text-xs text-brand-deep break-all">{{ qrPortalUrl }}</p>
+            <p class="text-xs text-muted">Pindai kode ini atau QR di layar Station Mega, lalu masuk sebagai Pasien memakai ID <strong>{{ qrModalPatient?.id }}</strong>.</p>
           </div>
 
           <div class="flex justify-center gap-2 pt-2">
-            <button type="button" @click="copyQrUrl" class="min-h-[40px] px-4 py-2 text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-xl transition flex items-center gap-1.5">
-              <i class="fa-solid fa-copy"></i>
-              <span>Salin Link</span>
+            <button type="button" @click="copyQrUrl" class="clinical-btn px-4 py-2 text-xs font-bold bg-brand hover:bg-brand-deep text-white">
+              Salin Tautan
             </button>
-            <button type="button" @click="isQrModalOpen = false" class="min-h-[40px] px-5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+            <button type="button" @click="closeQrModal" class="clinical-btn px-5 py-2 text-xs font-bold bg-paper hover:bg-tint text-ink border border-ctrlborder">
               Tutup
             </button>
           </div>
@@ -1378,62 +1391,57 @@
       </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MODAL KONFIGURASI GOOGLE APPS SCRIPT ENDPOINT                          -->
-    <!-- ===================================================================== -->
     <div
       v-if="isConfigModalOpen"
+      id="config-modal-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="config-modal-title"
-      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink/70 overflow-y-auto"
     >
-      <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg my-auto overflow-hidden modal-enter-active">
-        <div class="p-5 bg-gradient-to-r from-slate-900 to-sky-900 text-white flex items-center justify-between">
-          <h3 id="config-modal-title" class="text-base font-bold flex items-center gap-2">
-            <i class="fa-solid fa-server text-sky-400"></i>
-            <span>Pengaturan API Google Apps Script</span>
-          </h3>
-          <button type="button" @click="isConfigModalOpen = false" aria-label="Tutup pengaturan API" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-white/80 hover:text-white rounded-xl hover:bg-white/10 transition">
-            <i class="fa-solid fa-xmark text-lg"></i>
+      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-lg my-auto overflow-hidden modal-enter-active">
+        <div class="p-5 bg-brand-deep text-white flex items-center justify-between on-dark">
+          <h3 id="config-modal-title" class="text-base font-extrabold">Pengaturan API Google Apps Script</h3>
+          <button type="button" @click="closeConfigModal" aria-label="Tutup pengaturan API" class="clinical-btn px-3 text-xs font-bold text-white hover:bg-white/15">
+            Tutup
           </button>
         </div>
 
         <div class="p-6 space-y-4 text-sm">
-          <p class="text-xs text-slate-600">
-            Hubungkan frontend ke <strong>Google Apps Script Web App (/exec)</strong> agar seluruh hasil latihan real dari Watch & Station terbaca secara live.
+          <p class="text-xs text-muted">
+            Hubungkan frontend ke <strong>Google Apps Script Web App (/exec)</strong> agar seluruh hasil latihan Watch dan Station terbaca secara live.
           </p>
 
-          <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
+          <div class="p-3 rounded-lg bg-tint border border-hairline text-xs text-ink">
             <div class="font-bold flex items-center justify-between gap-2">
-              <span>Target Google Sheets (SR Kit Database):</span>
-              <a :href="targetSheetUrl" target="_blank" rel="noopener noreferrer" class="text-sky-600 hover:underline font-semibold whitespace-nowrap">
-                Buka Sheet <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i>
+              <span>Spreadsheet Target SR-Kit</span>
+              <a :href="targetSheetUrl" target="_blank" rel="noopener noreferrer" class="text-brand hover:underline font-bold whitespace-nowrap">
+                Buka Spreadsheet
               </a>
             </div>
-            <div class="font-mono text-[10px] text-slate-600 mt-1 break-all">11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o</div>
+            <div class="font-mono-num text-xs text-muted mt-1 break-all">11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o</div>
           </div>
 
           <div>
-            <label for="gas-url-input" class="block text-xs font-bold text-slate-700 uppercase mb-1">Google Apps Script Web App URL</label>
+            <label for="gas-url-input" class="block text-xs font-bold text-ink mb-1">Google Apps Script Web App URL</label>
             <input
               id="gas-url-input"
               type="url"
               v-model="gasEndpointInput"
               placeholder="https://script.google.com/macros/s/.../exec"
-              class="w-full text-xs font-mono py-2.5 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50"
+              class="w-full text-xs font-mono-num px-3 py-2 clinical-input"
             />
-            <p class="text-[11px] text-slate-400 mt-1">Kosongkan bila hanya ingin menjalankan Mode Demo Lokal di browser.</p>
+            <p class="text-xs text-muted mt-1">Kosongkan bila hanya ingin menjalankan Mode Demo Lokal di browser.</p>
           </div>
 
           <div>
-            <label for="gas-apikey-input" class="block text-xs font-bold text-slate-700 uppercase mb-1">API Key (Opsional)</label>
+            <label for="gas-apikey-input" class="block text-xs font-bold text-ink mb-1">API Key (Opsional)</label>
             <input
               id="gas-apikey-input"
               type="password"
               v-model="gasApiKeyInput"
-              placeholder="Kosongkan jika SRKIT_API_KEY tidak disetel di Apps Script"
-              class="w-full text-xs font-mono py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50"
+              placeholder="Kosongkan bila tidak disetel di Apps Script"
+              class="w-full text-xs font-mono-num px-3 py-2 clinical-input"
             />
           </div>
 
@@ -1442,44 +1450,40 @@
               type="button"
               @click="testGasConnection"
               :disabled="connectionTestLoading"
-              class="min-h-[40px] px-3 py-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl border border-sky-200 transition flex items-center gap-2"
+              class="clinical-btn px-3.5 py-2 text-xs font-bold text-ink bg-paper hover:bg-tint border border-ctrlborder"
             >
-              <i v-if="connectionTestLoading" class="fa-solid fa-circle-notch fa-spin"></i>
-              <i v-else class="fa-solid fa-bolt"></i>
-              <span>Uji Ping Koneksi</span>
+              {{ connectionTestLoading ? 'Menguji...' : 'Uji Ping Koneksi' }}
             </button>
             <button
               type="button"
               @click="initGoogleSheetsDb"
               :disabled="initDbLoading"
-              class="min-h-[40px] px-3 py-2 text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-xl border border-teal-200 transition flex items-center gap-2"
+              class="clinical-btn px-3.5 py-2 text-xs font-bold text-brand-deep bg-brand-soft hover:bg-tint border border-brand"
             >
-              <i v-if="initDbLoading" class="fa-solid fa-circle-notch fa-spin"></i>
-              <i v-else class="fa-solid fa-database"></i>
-              <span>Verifikasi / Seed Tabel</span>
+              {{ initDbLoading ? 'Memverifikasi...' : 'Verifikasi / Seed Tabel' }}
             </button>
           </div>
 
-          <div class="pt-4 flex justify-between items-center border-t border-slate-100 gap-2">
+          <div class="pt-4 flex flex-wrap justify-between items-center border-t border-hairline gap-2">
             <button
               type="button"
               @click="gasEndpointInput = ''; gasApiKeyInput = ''; saveGasConfig();"
-              class="min-h-[40px] px-2 text-xs text-rose-600 hover:underline font-semibold"
+              class="clinical-btn px-3 text-xs text-rosemark-ink hover:underline font-bold"
             >
-              Reset ke Mode Demo
+              Reset ke Demo Lokal
             </button>
             <div class="flex gap-2">
               <button
                 type="button"
-                @click="isConfigModalOpen = false"
-                class="min-h-[40px] px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                @click="closeConfigModal"
+                class="clinical-btn px-4 py-2 text-xs font-bold text-ink bg-paper hover:bg-tint border border-ctrlborder"
               >
                 Batal
               </button>
               <button
                 type="button"
                 @click="saveGasConfig"
-                class="min-h-[40px] px-5 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-md transition"
+                class="clinical-btn px-5 py-2 text-xs font-bold bg-brand hover:bg-brand-deep text-white"
               >
                 Simpan Konfigurasi
               </button>
@@ -1489,17 +1493,15 @@
       </div>
     </div>
 
-    <!-- FOOTER GLOBAL -->
-    <footer class="bg-white border-t border-slate-200/80 py-5 text-center text-xs text-slate-400 no-print">
+    <footer class="bg-paper border-t border-hairline py-4 text-center text-xs text-muted no-print">
       <div class="max-w-7xl mx-auto px-4">
-        <p>© 2026 SR Kit (Stroke Rehabilitation Kit) - Modul Monitoring & Evaluasi Terpadu.</p>
-        <p class="mt-1">Didukung oleh Perangkat Wearable Watch + Station, Google Sheets & Apps Script REST API.</p>
+        <p>© 2026 SR Kit · Sistem Monitoring Rehabilitasi Stroke</p>
+        <p class="mt-0.5">Terhubung dengan Wearable Watch, Station Mega, dan Google Sheets REST API.</p>
       </div>
     </footer>
 
   </div>
 
-  <!-- Custom Application Scripts -->
   <script src="api.js"></script>
   <script src="app.js"></script>
 </body>

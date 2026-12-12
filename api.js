@@ -1,6 +1,9 @@
 
+const TARGET_SPREADSHEET_ID = '11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o';
+
 const STORAGE_KEYS = {
   GAS_URL: 'srkit_gas_api_url',
+  API_KEY: 'srkit_gas_api_key',
   MODE: 'srkit_api_mode', // 'live' atau 'mock'
   PATIENTS: 'srkit_mock_patients',
   LOGS: 'srkit_mock_logs',
@@ -132,13 +135,18 @@ function initLocalStorageMock() {
 
 initLocalStorageMock();
 
-// Default Endpoint Google Apps Script (Kosongkan secara default agar URL database tidak terekspos di repo publik. Masukkan URL melalui modal pengaturan di UI aplikasi)
+// Default Endpoint Google Apps Script (Kosongkan secara default agar URL database tidak terekspos di repo publik. Masukkan URL /exec hasil deployment Spreadsheet 11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o melalui modal pengaturan)
 const DEFAULT_GAS_URL = '';
+const DEFAULT_API_KEY = '';
 
 /**
  * Objek Service API SR Kit
  */
 const api = {
+  getTargetSpreadsheetUrl() {
+    return `https://docs.google.com/spreadsheets/d/${TARGET_SPREADSHEET_ID}/edit?gid=0#gid=0`;
+  },
+
   /**
    * Mengambil URL Google Apps Script yang tersimpan
    */
@@ -150,16 +158,31 @@ const api = {
     return DEFAULT_GAS_URL;
   },
 
+  getApiKey() {
+    const saved = localStorage.getItem(STORAGE_KEYS.API_KEY);
+    if (saved !== null && saved !== undefined) {
+      return saved;
+    }
+    return DEFAULT_API_KEY;
+  },
+
   /**
-   * Menyimpan URL Google Apps Script baru
+   * Menyimpan URL Google Apps Script baru & API Key opsional
    */
-  setEndpointUrl(url) {
-    if (url) {
+  setEndpointUrl(url, apiKey = null) {
+    if (url && url.trim()) {
       localStorage.setItem(STORAGE_KEYS.GAS_URL, url.trim());
       localStorage.setItem(STORAGE_KEYS.MODE, 'live');
     } else {
       localStorage.removeItem(STORAGE_KEYS.GAS_URL);
       localStorage.setItem(STORAGE_KEYS.MODE, 'mock');
+    }
+    if (apiKey !== null && apiKey !== undefined) {
+      if (String(apiKey).trim()) {
+        localStorage.setItem(STORAGE_KEYS.API_KEY, String(apiKey).trim());
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.API_KEY);
+      }
     }
   },
 
@@ -179,7 +202,7 @@ const api = {
 
   /**
    * Helper request universal: fetch ke GAS Web App
-   * Menggunakan query string GET untuk komunikasi bebas blokir CORS Google
+   * GET memakai query string; POST memakai text/plain JSON agar bebas CORS preflight tanpa mengekspos payload di URL
    */
   async request(action, method = 'GET', data = null) {
     const endpoint = this.getEndpointUrl();
@@ -187,8 +210,22 @@ const api = {
       return null; // Arahkan ke fallback mock
     }
 
+    const apiKey = this.getApiKey();
+    const payload = { ...(data || {}) };
+    if (apiKey) payload.apiKey = apiKey;
+
     try {
-      const query = new URLSearchParams({ action, ...(data || {}) }).toString();
+      if (String(method).toUpperCase() === 'POST') {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, ...payload })
+        });
+        return await response.json();
+      }
+
+      const query = new URLSearchParams({ action, ...payload }).toString();
       const url = `${endpoint}?${query}`;
       const response = await fetch(url, {
         method: 'GET',
@@ -205,12 +242,14 @@ const api = {
    * 1. Autentikasi Pengguna
    */
   async login(email, password) {
-    // Coba ke Live API terlebih dahulu jika URL tersedia
     if (this.isLiveMode()) {
-      const res = await this.request('login', 'GET', { email, password });
+      const res = await this.request('login', 'POST', { email, password });
       if (res && res.success) {
         localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(res.user));
         return { success: true, user: res.user, isLive: true };
+      }
+      if (res && res.success === false && res.error) {
+        return { success: false, message: res.error };
       }
     }
 
@@ -263,7 +302,6 @@ const api = {
       }
     }
 
-    // Mock Data dari LocalStorage
     const stored = localStorage.getItem(STORAGE_KEYS.PATIENTS);
     return stored ? JSON.parse(stored) : DEFAULT_PATIENTS;
   },
@@ -273,13 +311,12 @@ const api = {
    */
   async addPatient(patientData) {
     if (this.isLiveMode()) {
-      const res = await this.request('addPatient', 'GET', patientData);
+      const res = await this.request('addPatient', 'POST', patientData);
       if (res && res.success) {
         return res.data;
       }
     }
 
-    // Mock Insert ke LocalStorage
     const list = await this.getPatients();
     const newId = `PST-${100 + list.length + 1}`;
     const newPatient = {
@@ -310,7 +347,6 @@ const api = {
       }
     }
 
-    // Mock Logs dari LocalStorage
     const storedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS) || '[]');
     const filtered = storedLogs
       .filter(l => String(l.patientId) === String(patientId))
@@ -324,13 +360,12 @@ const api = {
    */
   async addDailyLog(logData) {
     if (this.isLiveMode()) {
-      const res = await this.request('addDailyLog', 'GET', logData);
+      const res = await this.request('addDailyLog', 'POST', logData);
       if (res && res.success) {
         return res.data;
       }
     }
 
-    // Mock Insert Daily Log
     const storedLogs = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS) || '[]');
     const newLog = {
       id: `LOG-${1000 + storedLogs.length + 1}`,
@@ -352,16 +387,23 @@ const api = {
   /**
    * 8. Tes Koneksi ke Google Apps Script Web App
    */
-  async testConnection(url) {
+  async testConnection(url, apiKey = '') {
     if (!url) return { success: false, message: 'URL tidak boleh kosong.' };
     try {
-      const pingUrl = `${url.trim()}?action=ping`;
+      const params = new URLSearchParams({ action: 'ping' });
+      if (apiKey && apiKey.trim()) params.append('apiKey', apiKey.trim());
+      const pingUrl = `${url.trim()}?${params.toString()}`;
       const response = await fetch(pingUrl, {
         method: 'GET',
         redirect: 'follow'
       });
       const data = await response.json();
-      return { success: !!data.success, message: data.message || 'Koneksi berhasil.' };
+      const dbName = data.meta && data.meta.spreadsheetName ? ` (${data.meta.spreadsheetName})` : '';
+      return {
+        success: !!data.success,
+        message: (data.message || 'Koneksi berhasil.') + dbName,
+        meta: data.meta || null
+      };
     } catch (e) {
       return {
         success: false,
@@ -371,7 +413,28 @@ const api = {
   },
 
   /**
-   * 9. Reset Demo Data ke Pengaturan Default
+   * 9. Inisialisasi & Seed Tabel di Google Sheets Target
+   */
+  async initRemoteDatabase(url, apiKey = '') {
+    if (!url) return { success: false, message: 'Masukkan URL Web App terlebih dahulu.' };
+    try {
+      const response = await fetch(url.trim(), {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'init', apiKey: apiKey ? apiKey.trim() : '' })
+      });
+      return await response.json();
+    } catch (e) {
+      return {
+        success: false,
+        message: 'Gagal inisialisasi Google Sheets. Pastikan Web App di-deploy sebagai Anyone.'
+      };
+    }
+  },
+
+  /**
+   * 10. Reset Demo Data ke Pengaturan Default
    */
   resetDemoData() {
     localStorage.setItem(STORAGE_KEYS.PATIENTS, JSON.stringify(DEFAULT_PATIENTS));

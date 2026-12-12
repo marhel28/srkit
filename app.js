@@ -66,8 +66,12 @@ const app = createApp({
 
     // Konfigurasi Google Apps Script Endpoint
     const gasEndpointInput = ref(window.srKitApi.getEndpointUrl());
+    const gasApiKeyInput = ref(window.srKitApi.getApiKey());
+    const targetSheetUrl = ref(window.srKitApi.getTargetSpreadsheetUrl());
     const isLiveApi = ref(window.srKitApi.isLiveMode());
     const connectionTestLoading = ref(false);
+    const initDbLoading = ref(false);
+    let modalRefreshTimer = null;
 
     // Toast Notifications
     const toasts = ref([]);
@@ -365,6 +369,16 @@ const app = createApp({
         nextTick(() => {
           renderExerciseChart();
         });
+
+        // Auto-refresh periodik 15s dalam Live Mode agar hasil push Station langsung tampil
+        if (modalRefreshTimer) clearInterval(modalRefreshTimer);
+        if (isLiveApi.value) {
+          modalRefreshTimer = setInterval(() => {
+            if (isPatientModalOpen.value && selectedPatient.value) {
+              refreshSelectedPatientLogs(true);
+            }
+          }, 15000);
+        }
       } catch (err) {
         showToast('Gagal memuat riwayat latihan pasien.', 'error');
       } finally {
@@ -372,10 +386,33 @@ const app = createApp({
       }
     }
 
+    async function refreshSelectedPatientLogs(silent = false) {
+      if (!selectedPatient.value) return;
+      try {
+        const logs = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
+        const changed = logs.length !== dailyLogs.value.length;
+        dailyLogs.value = logs;
+        nextTick(() => {
+          renderExerciseChart();
+        });
+        if (!silent) {
+          showToast('Riwayat latihan berhasil disinkronkan.', 'success');
+        } else if (changed) {
+          showToast('Sesi latihan baru terdeteksi dari Google Sheets!', 'info');
+        }
+      } catch (err) {
+        if (!silent) showToast('Gagal menyinkronkan log pasien.', 'error');
+      }
+    }
+
     /**
      * Tutup Modal Detail Pasien
      */
     function closePatientDetail() {
+      if (modalRefreshTimer) {
+        clearInterval(modalRefreshTimer);
+        modalRefreshTimer = null;
+      }
       isPatientModalOpen.value = false;
       selectedPatient.value = null;
       if (chartInstance) {
@@ -477,7 +514,7 @@ const app = createApp({
      * Simpan Pengaturan URL Google Apps Script
      */
     function saveGasConfig() {
-      window.srKitApi.setEndpointUrl(gasEndpointInput.value);
+      window.srKitApi.setEndpointUrl(gasEndpointInput.value, gasApiKeyInput.value);
       isLiveApi.value = window.srKitApi.isLiveMode();
       isConfigModalOpen.value = false;
       showToast(isLiveApi.value ? 'Endpoint Google Apps Script tersimpan.' : 'Mode demo lokal aktif.', 'info');
@@ -493,12 +530,30 @@ const app = createApp({
         return;
       }
       connectionTestLoading.value = true;
-      const res = await window.srKitApi.testConnection(gasEndpointInput.value);
+      const res = await window.srKitApi.testConnection(gasEndpointInput.value, gasApiKeyInput.value);
       connectionTestLoading.value = false;
       if (res.success) {
-        showToast('Koneksi ke Google Apps Script berhasil!', 'success');
+        showToast(res.message || 'Koneksi ke Google Apps Script berhasil!', 'success');
       } else {
         showToast(res.message, 'error', 5000);
+      }
+    }
+
+    /**
+     * Inisialisasi / Seed Tabel Google Sheets langsung dari Web UI
+     */
+    async function initGoogleSheetsDb() {
+      if (!gasEndpointInput.value.trim()) {
+        showToast('Masukkan URL Web App terlebih dahulu.', 'warning');
+        return;
+      }
+      initDbLoading.value = true;
+      const res = await window.srKitApi.initRemoteDatabase(gasEndpointInput.value, gasApiKeyInput.value);
+      initDbLoading.value = false;
+      if (res && res.success) {
+        showToast(res.message || 'Database Google Sheets siap digunakan!', 'success', 4500);
+      } else {
+        showToast((res && (res.message || res.error)) || 'Gagal inisialisasi database.', 'error', 5000);
       }
     }
 
@@ -541,8 +596,11 @@ const app = createApp({
       logForm,
       patientForm,
       gasEndpointInput,
+      gasApiKeyInput,
+      targetSheetUrl,
       isLiveApi,
       connectionTestLoading,
+      initDbLoading,
       toasts,
 
       // Computed
@@ -560,12 +618,14 @@ const app = createApp({
       handleLogout,
       loadPatients,
       openPatientDetail,
+      refreshSelectedPatientLogs,
       closePatientDetail,
       submitDailyLog,
       openAddPatientModal,
       submitNewPatient,
       saveGasConfig,
       testGasConnection,
+      initGoogleSheetsDb,
       printPatientReport
     };
   }

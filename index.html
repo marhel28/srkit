@@ -559,8 +559,15 @@
             </div>
           </div>
 
-          <!-- Action Buttons (Print & Close) -->
+          <!-- Action Buttons (Refresh, Print & Close) -->
           <div class="flex items-center gap-2 relative z-10 no-print">
+            <button 
+              @click="refreshSelectedPatientLogs(false)"
+              title="Muat Ulang Log dari Google Sheets"
+              class="p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition"
+            >
+              <i class="fa-solid fa-rotate"></i>
+            </button>
             <button 
               @click="printPatientReport"
               title="Cetak Ringkasan"
@@ -927,6 +934,14 @@
             <strong class="text-sky-700">Live REST API</strong> (terhubung langsung ke Google Sheets via Google Apps Script Web App).
           </p>
 
+          <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
+            <div class="font-bold flex items-center justify-between">
+              <span>Target Google Sheets (SR Kit Database):</span>
+              <a :href="targetSheetUrl" target="_blank" class="text-sky-600 hover:underline font-semibold">Buka Sheet <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i></a>
+            </div>
+            <div class="font-mono text-[10px] text-slate-600 mt-1 break-all">11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o</div>
+          </div>
+
           <div>
             <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Google Apps Script Web App URL</label>
             <input 
@@ -938,22 +953,44 @@
             <p class="text-[11px] text-slate-400 mt-1">Kosongkan jika ingin kembali ke Mode Demo Mock Lokal.</p>
           </div>
 
-          <!-- Tombol Tes Koneksi -->
-          <button 
-            type="button" 
-            @click="testGasConnection"
-            :disabled="connectionTestLoading"
-            class="px-3 py-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl border border-sky-200 transition flex items-center gap-2"
-          >
-            <i v-if="connectionTestLoading" class="fa-solid fa-circle-notch fa-spin"></i>
-            <i v-else class="fa-solid fa-bolt"></i>
-            <span>Uji Ping Koneksi Google Apps Script</span>
-          </button>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">API Key (Opsional)</label>
+            <input 
+              type="password" 
+              v-model="gasApiKeyInput" 
+              placeholder="Kosongkan jika SRKIT_API_KEY tidak disetel di Apps Script"
+              class="w-full text-xs font-mono py-2 px-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50"
+            />
+          </div>
+
+          <!-- Tombol Tes Koneksi & Seed -->
+          <div class="flex flex-wrap gap-2">
+            <button 
+              type="button" 
+              @click="testGasConnection"
+              :disabled="connectionTestLoading"
+              class="px-3 py-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-xl border border-sky-200 transition flex items-center gap-2"
+            >
+              <i v-if="connectionTestLoading" class="fa-solid fa-circle-notch fa-spin"></i>
+              <i v-else class="fa-solid fa-bolt"></i>
+              <span>Uji Ping Koneksi</span>
+            </button>
+            <button 
+              type="button" 
+              @click="initGoogleSheetsDb"
+              :disabled="initDbLoading"
+              class="px-3 py-2 text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-xl border border-teal-200 transition flex items-center gap-2"
+            >
+              <i v-if="initDbLoading" class="fa-solid fa-circle-notch fa-spin"></i>
+              <i v-else class="fa-solid fa-database"></i>
+              <span>Verifikasi / Seed Tabel</span>
+            </button>
+          </div>
 
           <div class="pt-4 flex justify-between items-center border-t border-slate-100">
             <button 
               type="button" 
-              @click="gasEndpointInput = ''; saveGasConfig();"
+              @click="gasEndpointInput = ''; gasApiKeyInput = ''; saveGasConfig();"
               class="text-xs text-rose-600 hover:underline font-semibold"
             >
               Reset ke Mode Demo

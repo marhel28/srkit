@@ -2,63 +2,85 @@
  * ============================================================================
  * SR Kit (Stroke Rehabilitation Kit) - Vue 3 Application Logic
  * ============================================================================
- * Menggunakan Vue 3 Composition API:
- * - State Management terpusat
- * - SPA View Switcher (Login <-> Dashboard)
- * - Chart.js Dual Axis (Durasi Latihan vs Capaian ROM)
- * - Filtering, Searching, CRUD Pasien & Rekap Harian
- * - Toast Notification System
+ * Fitur Utama:
+ * - Role-Based Portal: Perawat/Dokter (semua pasien + QR + edit + catatan)
+ *   vs Pasien (hanya data & grafik latihan pribadinya)
+ * - QR Code Deep-Link (?p=PST-001) dari Station Mega ke halaman login/portal
+ * - Grafik Chart.js Dual Axis (Durasi Aktif vs Capaian ROM %) + Breakdown 5 Gerakan Alat
  */
 
-const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
+const { createApp, ref, reactive, computed, onMounted, onUnmounted, nextTick } = Vue;
 
 const app = createApp({
   setup() {
     // -------------------------------------------------------------------------
-    // 1. STATE DASAR & AUTENTIKASI
+    // 1. STATE DASAR, AUTENTIKASI & QR DEEP-LINK
     // -------------------------------------------------------------------------
-    const currentView = ref('login'); // 'login' | 'dashboard'
+    const currentView = ref('login'); // 'login' | 'dashboard' | 'patient-portal'
     const currentUser = ref(null);
+    const loginRoleTab = ref('pasien'); // 'pasien' | 'medis'
+    const qrTargetPatientId = ref('');
+
     const isLoading = ref(false);
     const isSubmittingLog = ref(false);
     const isSubmittingPatient = ref(false);
+    const isUpdatingPatient = ref(false);
 
-    // Form Login
     const loginForm = reactive({
-      email: '',
+      identifier: '',
       password: ''
     });
 
     // -------------------------------------------------------------------------
-    // 2. STATE DATA PASIEN & MODAL
+    // 2. STATE DATA PASIEN, RIWAYAT ALAT & MODAL
     // -------------------------------------------------------------------------
     const patients = ref([]);
     const selectedPatient = ref(null);
     const dailyLogs = ref([]);
+
     const isPatientModalOpen = ref(false);
     const isAddPatientModalOpen = ref(false);
+    const isEditPatientModalOpen = ref(false);
+    const isQrModalOpen = ref(false);
     const isConfigModalOpen = ref(false);
 
-    // Filter & Pencarian
-    const searchQuery = ref('');
-    const filterCategory = ref('Semua'); // 'Semua' | 'Ringan' | 'Sedang' | 'Berat'
+    const qrModalPatient = ref(null);
+    const qrPortalUrl = ref('');
+    const qrSvgMarkup = ref('');
 
-    // Form Tambah Rekap Latihan Harian
+    // Filter & Pencarian (khusus Perawat/Dokter)
+    const searchQuery = ref('');
+    const filterCategory = ref('Semua');
+
+    // Form Rekap Harian Klinis (Perawat/Dokter)
     const todayStr = new Date().toISOString().split('T')[0];
     const logForm = reactive({
       date: todayStr,
-      durationMinutes: 30,
+      durationMinutes: 20,
       romPercentage: 75,
       session: 'Pagi',
       notes: ''
     });
 
-    // Form Tambah Pasien Baru
+    // Form Pasien Baru
     const patientForm = reactive({
       name: '',
       age: 55,
       gender: 'Laki-laki',
-      strokeCategory: 'Ringan',
+      strokeCategory: 'Sedang',
+      doctorInCharge: 'dr. Farhan Malik, Sp.S',
+      exerciseStatus: 'Aktif',
+      targetRom: 85,
+      patientPin: '123456'
+    });
+
+    // Form Edit Profil Pasien
+    const editPatientForm = reactive({
+      id: '',
+      name: '',
+      age: 55,
+      gender: 'Laki-laki',
+      strokeCategory: 'Sedang',
       doctorInCharge: 'dr. Farhan Malik, Sp.S',
       exerciseStatus: 'Aktif',
       targetRom: 85
@@ -77,7 +99,7 @@ const app = createApp({
     const toasts = ref([]);
     let toastIdCounter = 0;
 
-    function showToast(message, type = 'success', duration = 3500) {
+    function showToast(message, type = 'success', duration = 3600) {
       const id = ++toastIdCounter;
       toasts.value.push({ id, message, type });
       setTimeout(() => {
@@ -85,63 +107,76 @@ const app = createApp({
       }, duration);
     }
 
+    const isPatientRole = computed(() => {
+      return !!currentUser.value && String(currentUser.value.role || '').trim().toLowerCase() === 'pasien';
+    });
+
     // -------------------------------------------------------------------------
-    // 3. CHART.JS INSTANCE & LIFECYCLE
+    // 3. CHART.JS DUAL-AXIS & QR RENDERER
     // -------------------------------------------------------------------------
     let chartInstance = null;
 
-    /**
-     * Inisialisasi atau pembaruan grafik Chart.js
-     * Visualisasi gabungan Bar Chart (Durasi) dan Line Chart (ROM %)
-     */
-    function renderExerciseChart() {
-      const canvas = document.getElementById('exerciseChartCanvas');
-      if (!canvas) return;
-
+    function destroyChart() {
       if (chartInstance) {
         chartInstance.destroy();
+        chartInstance = null;
       }
+    }
 
-      // Ambil 7 sesi terakhir untuk visualisasi yang rapi
+    function formatShortSession(session) {
+      const s = String(session || '').trim();
+      if (s === 'Pagi') return 'Pg';
+      if (s === 'Siang') return 'Sg';
+      if (s === 'Sore') return 'Sr';
+      return s;
+    }
+
+    function renderExerciseChart(canvasId = 'exerciseChartCanvas') {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+
+      destroyChart();
+
+      const isNarrow = window.innerWidth < 520;
       const displayLogs = [...dailyLogs.value].slice(-7);
 
       const labels = displayLogs.map(l => {
-        const cleanDate = String(l.date).split('T')[0];
+        const cleanDate = String(l.date || '').split('T')[0];
         const parts = cleanDate.split('-');
         const dateFormatted = parts.length === 3 ? `${parts[2]}/${parts[1]}` : cleanDate;
-        return `${dateFormatted} (${l.session})`;
+        const sesLabel = isNarrow ? formatShortSession(l.session) : l.session;
+        return `${dateFormatted} (${sesLabel})`;
       });
 
-      const durationData = displayLogs.map(l => Number(l.durationMinutes));
-      const romData = displayLogs.map(l => Number(l.romPercentage));
+      const durationData = displayLogs.map(l => Number(l.durationMinutes) || 0);
+      const romData = displayLogs.map(l => Number(l.romPercentage) || 0);
 
       const ctx = canvas.getContext('2d');
-
       chartInstance = new Chart(ctx, {
         data: {
-          labels: labels.length ? labels : ['Belum Ada Sesi'],
+          labels: labels.length ? labels : ['Belum Ada Sesi Alat'],
           datasets: [
             {
               type: 'bar',
               label: 'Durasi Latihan (Menit)',
               data: durationData.length ? durationData : [0],
-              backgroundColor: 'rgba(2, 132, 199, 0.75)', // Sky 600
+              backgroundColor: 'rgba(2, 132, 199, 0.78)',
               hoverBackgroundColor: 'rgba(2, 132, 199, 0.95)',
               borderRadius: 6,
-              barThickness: 24,
+              barThickness: isNarrow ? 18 : 24,
               yAxisID: 'yDuration'
             },
             {
               type: 'line',
               label: 'Capaian ROM (%)',
               data: romData.length ? romData : [0],
-              borderColor: '#0d9488', // Teal 600
-              backgroundColor: 'rgba(13, 148, 136, 0.1)',
+              borderColor: '#0d9488',
+              backgroundColor: 'rgba(13, 148, 136, 0.12)',
               borderWidth: 3,
               pointBackgroundColor: '#ffffff',
               pointBorderColor: '#0d9488',
               pointBorderWidth: 2,
-              pointRadius: 5,
+              pointRadius: isNarrow ? 4 : 5,
               pointHoverRadius: 7,
               tension: 0.35,
               fill: true,
@@ -152,6 +187,9 @@ const app = createApp({
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: {
+            padding: { bottom: 6, left: 2, right: 2 }
+          },
           interaction: {
             mode: 'index',
             intersect: false
@@ -161,10 +199,10 @@ const app = createApp({
               position: 'top',
               labels: {
                 usePointStyle: true,
-                padding: 16,
+                padding: isNarrow ? 10 : 16,
                 font: {
                   family: "'Plus Jakarta Sans', sans-serif",
-                  size: 12,
+                  size: isNarrow ? 11 : 12,
                   weight: '600'
                 }
               }
@@ -176,11 +214,11 @@ const app = createApp({
               padding: 12,
               cornerRadius: 8,
               callbacks: {
-                label: function (context) {
+                label(context) {
                   if (context.dataset.yAxisID === 'yDuration') {
-                    return ` ⏱ Durasi: ${context.parsed.y} Menit`;
+                    return ` Durasi: ${context.parsed.y} Menit`;
                   }
-                  return ` 📈 Capaian ROM: ${context.parsed.y}%`;
+                  return ` Capaian ROM: ${context.parsed.y}%`;
                 }
               }
             }
@@ -189,7 +227,12 @@ const app = createApp({
             x: {
               grid: { display: false },
               ticks: {
-                font: { family: "'Plus Jakarta Sans', sans-serif", size: 11 }
+                maxRotation: isNarrow ? 25 : 0,
+                autoSkip: false,
+                font: {
+                  family: "'Plus Jakarta Sans', sans-serif",
+                  size: isNarrow ? 10 : 11
+                }
               }
             },
             yDuration: {
@@ -218,12 +261,12 @@ const app = createApp({
               max: 100,
               ticks: {
                 stepSize: 20,
-                callback: function (val) {
+                callback(val) {
                   return val + '%';
                 }
               },
               grid: {
-                drawOnChartArea: false // Mencegah tumpang tindih garis grid
+                drawOnChartArea: false
               }
             }
           }
@@ -231,86 +274,140 @@ const app = createApp({
       });
     }
 
+    function buildPortalUrl(patientId) {
+      const origin = window.location.origin;
+      const path = window.location.pathname === '/index.html' ? '/' : window.location.pathname;
+      return `${origin}${path}?p=${encodeURIComponent(patientId)}`;
+    }
+
+    function openQrModal(patient) {
+      if (!patient) return;
+      qrModalPatient.value = patient;
+      const url = buildPortalUrl(patient.id);
+      qrPortalUrl.value = url;
+
+      if (typeof window.qrcode === 'function') {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        qrSvgMarkup.value = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+      } else {
+        qrSvgMarkup.value = '';
+      }
+      isQrModalOpen.value = true;
+    }
+
+    function copyQrUrl() {
+      if (!qrPortalUrl.value) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(qrPortalUrl.value).then(() => {
+          showToast('Link portal pasien disalin!', 'success');
+        }).catch(() => {
+          showToast(qrPortalUrl.value, 'info');
+        });
+      }
+    }
+
     // -------------------------------------------------------------------------
-    // 4. COMPUTED PROPERTIES
+    // 4. COMPUTED PROPERTIES & HARDWARE PARSING
     // -------------------------------------------------------------------------
-    // Statistik Ringkasan Kartu Dashboard
     const totalPatientsCount = computed(() => patients.value.length);
     const countRingan = computed(() => patients.value.filter(p => p.strokeCategory === 'Ringan').length);
     const countSedang = computed(() => patients.value.filter(p => p.strokeCategory === 'Sedang').length);
     const countBerat = computed(() => patients.value.filter(p => p.strokeCategory === 'Berat').length);
 
-    // Pasien Terfilter (Pencarian & Kategori)
     const filteredPatients = computed(() => {
       let list = patients.value;
-
-      // Filter Kategori
       if (filterCategory.value !== 'Semua') {
         list = list.filter(p => p.strokeCategory === filterCategory.value);
       }
-
-      // Filter Pencarian (Nama, ID, atau Dokter)
       if (searchQuery.value.trim() !== '') {
-        const query = searchQuery.value.toLowerCase().trim();
+        const q = searchQuery.value.toLowerCase().trim();
         list = list.filter(p =>
-          (p.name && p.name.toLowerCase().includes(query)) ||
-          (p.id && p.id.toLowerCase().includes(query)) ||
-          (p.doctorInCharge && p.doctorInCharge.toLowerCase().includes(query))
+          (p.name && p.name.toLowerCase().includes(q)) ||
+          (p.id && p.id.toLowerCase().includes(q)) ||
+          (p.doctorInCharge && p.doctorInCharge.toLowerCase().includes(q))
         );
       }
-
       return list;
     });
 
-    // Statistik Pasien Terpilih pada Modal
     const averageRom = computed(() => {
       if (!dailyLogs.value.length) return 0;
-      const total = dailyLogs.value.reduce((acc, curr) => acc + Number(curr.romPercentage), 0);
-      return Math.round(total / dailyLogs.value.length);
+      const sum = dailyLogs.value.reduce((acc, log) => acc + (Number(log.romPercentage) || 0), 0);
+      return Math.round(sum / dailyLogs.value.length);
     });
 
     const totalMinutesTrained = computed(() => {
       if (!dailyLogs.value.length) return 0;
-      return dailyLogs.value.reduce((acc, curr) => acc + Number(curr.durationMinutes), 0);
+      return dailyLogs.value.reduce((acc, log) => acc + (Number(log.durationMinutes) || 0), 0);
     });
 
-    // -------------------------------------------------------------------------
-    // 5. METODE & AKSI PENGGUNA
-    // -------------------------------------------------------------------------
+    const latestHardwareSession = computed(() => {
+      if (!dailyLogs.value.length) return null;
+      for (let i = dailyLogs.value.length - 1; i >= 0; i--) {
+        const log = dailyLogs.value[i];
+        const hw = window.srKitApi.parseHardwareMetrics(log);
+        if (hw.isHardware) {
+          return { log, hw };
+        }
+      }
+      return null;
+    });
 
-    /**
-     * Demo Login Cepat (Dokter atau Perawat)
-     */
-    function quickLogin(roleName) {
-      if (roleName === 'dokter') {
-        loginForm.email = 'dokter@srkit.med';
+    function parseLogHw(log) {
+      return window.srKitApi.parseHardwareMetrics(log);
+    }
+
+    function clearRefreshTimer() {
+      if (modalRefreshTimer) {
+        clearInterval(modalRefreshTimer);
+        modalRefreshTimer = null;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. ACTION HANDLERS (LOGIN, ROLE PORTALS, CRUD)
+    // -------------------------------------------------------------------------
+    function switchLoginRoleTab(tab) {
+      loginRoleTab.value = tab;
+      if (tab === 'pasien' && qrTargetPatientId.value && !loginForm.identifier) {
+        loginForm.identifier = qrTargetPatientId.value;
+      }
+    }
+
+    function quickLogin(roleType) {
+      if (roleType === 'dokter') {
+        loginRoleTab.value = 'medis';
+        loginForm.identifier = 'dokter@srkit.med';
         loginForm.password = 'dokter123';
-      } else {
-        loginForm.email = 'perawat@srkit.med';
+      } else if (roleType === 'perawat') {
+        loginRoleTab.value = 'medis';
+        loginForm.identifier = 'perawat@srkit.med';
         loginForm.password = 'perawat123';
+      } else {
+        loginRoleTab.value = 'pasien';
+        loginForm.identifier = qrTargetPatientId.value || 'PST-001';
+        loginForm.password = '123456';
       }
       handleLogin();
     }
 
-    /**
-     * Proses Login
-     */
     async function handleLogin() {
-      if (!loginForm.email || !loginForm.password) {
-        showToast('Harap masukkan email dan kata sandi.', 'warning');
+      if (!loginForm.identifier.trim() || !loginForm.password) {
+        showToast('Harap isi ID Pasien / Email dan kata sandi.', 'warning');
         return;
       }
 
       isLoading.value = true;
       try {
-        const result = await window.srKitApi.login(loginForm.email, loginForm.password);
-        if (result && result.success) {
+        const result = await window.srKitApi.login(loginForm.identifier, loginForm.password);
+        if (result && result.success && result.user) {
           currentUser.value = result.user;
-          currentView.value = 'dashboard';
-          showToast(`Selamat datang kembali, ${result.user.name}!`, 'success');
-          await loadPatients();
+          showToast(`Selamat datang, ${result.user.name}!`, 'success');
+          await enterAuthenticatedView();
         } else {
-          showToast(result.message || 'Login gagal.', 'error');
+          showToast((result && result.message) || 'Login gagal.', 'error');
         }
       } catch (err) {
         showToast('Terjadi kesalahan saat memproses login.', 'error');
@@ -319,169 +416,192 @@ const app = createApp({
       }
     }
 
-    /**
-     * Logout
-     */
-    function handleLogout() {
-      window.srKitApi.logout();
-      currentUser.value = null;
-      currentView.value = 'login';
-      loginForm.email = '';
-      loginForm.password = '';
-      showToast('Anda telah keluar dari sistem.', 'info');
+    async function enterAuthenticatedView() {
+      await loadPatients();
+      if (isPatientRole.value) {
+        currentView.value = 'patient-portal';
+        const own = patients.value[0] || {
+          id: currentUser.value.patientId || 'PST-001',
+          name: currentUser.value.name,
+          age: '-',
+          gender: '-',
+          strokeCategory: 'Aktif',
+          doctorInCharge: 'Tim Rehabilitasi SR-KIT',
+          exerciseStatus: 'Aktif',
+          targetRom: 85
+        };
+        selectedPatient.value = own;
+        await loadDailyLogsForTarget(own.id, 'patientPortalChartCanvas');
+        startAutoRefresh('patientPortalChartCanvas');
+      } else {
+        currentView.value = 'dashboard';
+        if (qrTargetPatientId.value) {
+          const matched = patients.value.find(
+            p => String(p.id).toLowerCase() === String(qrTargetPatientId.value).toLowerCase()
+          );
+          if (matched) {
+            await openPatientDetail(matched);
+          }
+        }
+      }
     }
 
-    /**
-     * Memuat Seluruh Data Pasien
-     */
+    async function handleLogout(expired = false) {
+      clearRefreshTimer();
+      destroyChart();
+      isPatientModalOpen.value = false;
+      isAddPatientModalOpen.value = false;
+      isEditPatientModalOpen.value = false;
+      isQrModalOpen.value = false;
+      isConfigModalOpen.value = false;
+      selectedPatient.value = null;
+      dailyLogs.value = [];
+
+      await window.srKitApi.logout();
+      currentUser.value = null;
+      currentView.value = 'login';
+      loginForm.password = '';
+      loginForm.identifier = qrTargetPatientId.value || '';
+      showToast(expired ? 'Sesi berakhir. Silakan login kembali.' : 'Anda telah keluar dari sistem.', 'info');
+    }
+
     async function loadPatients() {
       isLoading.value = true;
       try {
-        const data = await window.srKitApi.getPatients();
-        patients.value = data;
+        patients.value = await window.srKitApi.getPatients();
       } catch (err) {
-        showToast('Gagal memuat data pasien.', 'error');
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
+        showToast(err.message || 'Gagal memuat data pasien.', 'error');
       } finally {
         isLoading.value = false;
       }
     }
 
-    /**
-     * Buka Modal Detail Pasien & Rekap Harian
-     */
+    async function loadDailyLogsForTarget(patientId, canvasId) {
+      isLoading.value = true;
+      try {
+        dailyLogs.value = await window.srKitApi.getDailyLogs(patientId);
+        nextTick(() => {
+          renderExerciseChart(canvasId);
+        });
+      } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
+        showToast(err.message || 'Gagal memuat riwayat latihan.', 'error');
+      } finally {
+        isLoading.value = false;
+      }
+    }
+
+    function startAutoRefresh(canvasId) {
+      clearRefreshTimer();
+      if (isLiveApi.value) {
+        modalRefreshTimer = setInterval(() => {
+          const active = isPatientRole.value ? currentView.value === 'patient-portal' : isPatientModalOpen.value;
+          if (active && selectedPatient.value) {
+            refreshSelectedPatientLogs(true, canvasId);
+          }
+        }, 15000);
+      }
+    }
+
     async function openPatientDetail(patient) {
       selectedPatient.value = patient;
       isPatientModalOpen.value = true;
-      isLoading.value = true;
 
-      // Reset form rekap harian
       logForm.date = new Date().toISOString().split('T')[0];
-      logForm.durationMinutes = 25;
-      logForm.romPercentage = 70;
+      logForm.durationMinutes = 20;
+      logForm.romPercentage = 75;
       logForm.session = 'Pagi';
       logForm.notes = '';
 
-      try {
-        const logs = await window.srKitApi.getDailyLogs(patient.id);
-        dailyLogs.value = logs;
-
-        // Render grafik setelah elemen canvas ter-mount ke DOM
-        nextTick(() => {
-          renderExerciseChart();
-        });
-
-        // Auto-refresh periodik 15s dalam Live Mode agar hasil push Station langsung tampil
-        if (modalRefreshTimer) clearInterval(modalRefreshTimer);
-        if (isLiveApi.value) {
-          modalRefreshTimer = setInterval(() => {
-            if (isPatientModalOpen.value && selectedPatient.value) {
-              refreshSelectedPatientLogs(true);
-            }
-          }, 15000);
-        }
-      } catch (err) {
-        showToast('Gagal memuat riwayat latihan pasien.', 'error');
-      } finally {
-        isLoading.value = false;
-      }
+      await loadDailyLogsForTarget(patient.id, 'exerciseChartCanvas');
+      startAutoRefresh('exerciseChartCanvas');
     }
 
-    async function refreshSelectedPatientLogs(silent = false) {
+    async function refreshSelectedPatientLogs(silent = false, canvasId = null) {
       if (!selectedPatient.value) return;
+      const targetCanvas = canvasId || (isPatientRole.value ? 'patientPortalChartCanvas' : 'exerciseChartCanvas');
       try {
         const logs = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
-        const changed = logs.length !== dailyLogs.value.length;
         dailyLogs.value = logs;
         nextTick(() => {
-          renderExerciseChart();
+          renderExerciseChart(targetCanvas);
         });
         if (!silent) {
-          showToast('Riwayat latihan berhasil disinkronkan.', 'success');
-        } else if (changed) {
-          showToast('Sesi latihan baru terdeteksi dari Google Sheets!', 'info');
+          showToast('Data riwayat latihan diperbarui.', 'info', 2200);
         }
       } catch (err) {
-        if (!silent) showToast('Gagal menyinkronkan log pasien.', 'error');
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
+        if (!silent) {
+          showToast('Gagal memuat ulang log dari server.', 'error');
+        }
       }
     }
 
-    /**
-     * Tutup Modal Detail Pasien
-     */
     function closePatientDetail() {
-      if (modalRefreshTimer) {
-        clearInterval(modalRefreshTimer);
-        modalRefreshTimer = null;
-      }
       isPatientModalOpen.value = false;
       selectedPatient.value = null;
-      if (chartInstance) {
-        chartInstance.destroy();
-        chartInstance = null;
-      }
+      destroyChart();
+      clearRefreshTimer();
     }
 
-    /**
-     * Simpan Rekap Latihan Harian Baru
-     */
     async function submitDailyLog() {
       if (!selectedPatient.value) return;
-      if (logForm.durationMinutes <= 0) {
-        showToast('Durasi latihan harus lebih dari 0 menit.', 'warning');
-        return;
-      }
-      if (logForm.romPercentage < 0 || logForm.romPercentage > 100) {
-        showToast('Capaian ROM harus bernilai antara 0% hingga 100%.', 'warning');
+      if (isPatientRole.value) return;
+      if (!logForm.date || !logForm.durationMinutes) {
+        showToast('Tanggal dan durasi wajib diisi.', 'warning');
         return;
       }
 
       isSubmittingLog.value = true;
       try {
-        const payload = {
+        await window.srKitApi.addDailyLog({
           patientId: selectedPatient.value.id,
           date: logForm.date,
-          session: logForm.session,
           durationMinutes: Number(logForm.durationMinutes),
           romPercentage: Number(logForm.romPercentage),
-          notes: logForm.notes || 'Latihan selesai dengan lancar.',
-          recordedBy: currentUser.value ? currentUser.value.name : 'Tenaga Medis'
-        };
-
-        const newLog = await window.srKitApi.addDailyLog(payload);
-        dailyLogs.value.push(newLog);
-
-        showToast('Rekap latihan berhasil disimpan!', 'success');
-
-        // Bersihkan catatan & update visual chart
-        logForm.notes = '';
-        nextTick(() => {
-          renderExerciseChart();
+          session: logForm.session,
+          notes: logForm.notes || 'Evaluasi sesi latihan SR Kit oleh Tenaga Medis',
+          recordedBy: currentUser.value ? currentUser.value.name : 'Tenaga Medis',
+          source: 'Manual Medis'
         });
 
+        const updatedLogs = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
+        dailyLogs.value = updatedLogs;
+        nextTick(() => {
+          renderExerciseChart('exerciseChartCanvas');
+        });
+
+        logForm.notes = '';
+        showToast(`Rekap latihan ${selectedPatient.value.name} tersimpan.`, 'success');
       } catch (err) {
-        showToast('Gagal menyimpan rekap latihan.', 'error');
+        showToast(err.message || 'Gagal menyimpan catatan latihan.', 'error');
       } finally {
         isSubmittingLog.value = false;
       }
     }
 
-    /**
-     * Buka Modal Tambah Pasien Baru
-     */
     function openAddPatientModal() {
       patientForm.name = '';
       patientForm.age = 55;
       patientForm.gender = 'Laki-laki';
-      patientForm.strokeCategory = 'Ringan';
-      patientForm.doctorInCharge = currentUser.value?.role.includes('Dokter') ? currentUser.value.name : 'dr. Farhan Malik, Sp.S';
+      patientForm.strokeCategory = 'Sedang';
+      patientForm.doctorInCharge = currentUser.value ? currentUser.value.name : 'dr. Farhan Malik, Sp.S';
       patientForm.exerciseStatus = 'Aktif';
       patientForm.targetRom = 85;
+      patientForm.patientPin = '123456';
       isAddPatientModalOpen.value = true;
     }
 
-    /**
-     * Submit Pendaftaran Pasien Baru
-     */
     async function submitNewPatient() {
       if (!patientForm.name.trim()) {
         showToast('Nama pasien wajib diisi.', 'warning');
@@ -491,39 +611,84 @@ const app = createApp({
       isSubmittingPatient.value = true;
       try {
         const newPatient = await window.srKitApi.addPatient({
-          name: patientForm.name,
+          name: patientForm.name.trim(),
           age: Number(patientForm.age),
           gender: patientForm.gender,
           strokeCategory: patientForm.strokeCategory,
           doctorInCharge: patientForm.doctorInCharge,
           exerciseStatus: patientForm.exerciseStatus,
-          targetRom: Number(patientForm.targetRom)
+          targetRom: Number(patientForm.targetRom),
+          patientPin: patientForm.patientPin || '123456'
         });
 
-        patients.value.unshift(newPatient);
+        patients.value.push(newPatient);
         isAddPatientModalOpen.value = false;
-        showToast(`Pasien ${newPatient.name} berhasil didaftarkan!`, 'success');
+        showToast(
+          `Pasien ${newPatient.id} (${newPatient.name}) terdaftar! Login Pasien: ${newPatient.id} / PIN ${newPatient.patientPin || '123456'}`,
+          'success',
+          5500
+        );
       } catch (err) {
-        showToast('Gagal menambahkan pasien baru.', 'error');
+        showToast(err.message || 'Gagal mendaftarkan pasien baru.', 'error');
       } finally {
         isSubmittingPatient.value = false;
       }
     }
 
-    /**
-     * Simpan Pengaturan URL Google Apps Script
-     */
+    function openEditPatientModal(patient) {
+      const target = patient || selectedPatient.value;
+      if (!target) return;
+      editPatientForm.id = target.id;
+      editPatientForm.name = target.name;
+      editPatientForm.age = Number(target.age) || 55;
+      editPatientForm.gender = target.gender || 'Laki-laki';
+      editPatientForm.strokeCategory = target.strokeCategory || 'Sedang';
+      editPatientForm.doctorInCharge = target.doctorInCharge || 'dr. Farhan Malik, Sp.S';
+      editPatientForm.exerciseStatus = target.exerciseStatus || 'Aktif';
+      editPatientForm.targetRom = Number(target.targetRom) || 85;
+      isEditPatientModalOpen.value = true;
+    }
+
+    async function submitEditPatient() {
+      if (!editPatientForm.name.trim()) {
+        showToast('Nama pasien tidak boleh kosong.', 'warning');
+        return;
+      }
+
+      isUpdatingPatient.value = true;
+      try {
+        const updated = await window.srKitApi.updatePatient({ ...editPatientForm });
+        const idx = patients.value.findIndex(p => String(p.id) === String(updated.id));
+        if (idx !== -1) {
+          patients.value[idx] = updated;
+        }
+        if (selectedPatient.value && String(selectedPatient.value.id) === String(updated.id)) {
+          selectedPatient.value = updated;
+        }
+        isEditPatientModalOpen.value = false;
+        showToast(`Profil ${updated.name} berhasil diperbarui.`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Gagal memperbarui profil pasien.', 'error');
+      } finally {
+        isUpdatingPatient.value = false;
+      }
+    }
+
+    function resetTableFilters() {
+      searchQuery.value = '';
+      filterCategory.value = 'Semua';
+    }
+
     function saveGasConfig() {
       window.srKitApi.setEndpointUrl(gasEndpointInput.value, gasApiKeyInput.value);
       isLiveApi.value = window.srKitApi.isLiveMode();
       isConfigModalOpen.value = false;
       showToast(isLiveApi.value ? 'Endpoint Google Apps Script tersimpan.' : 'Mode demo lokal aktif.', 'info');
-      loadPatients();
+      if (currentView.value !== 'login') {
+        loadPatients();
+      }
     }
 
-    /**
-     * Uji Koneksi Google Apps Script
-     */
     async function testGasConnection() {
       if (!gasEndpointInput.value.trim()) {
         showToast('Masukkan URL Web App terlebih dahulu.', 'warning');
@@ -539,9 +704,6 @@ const app = createApp({
       }
     }
 
-    /**
-     * Inisialisasi / Seed Tabel Google Sheets langsung dari Web UI
-     */
     async function initGoogleSheetsDb() {
       if (!gasEndpointInput.value.trim()) {
         showToast('Masukkan URL Web App terlebih dahulu.', 'warning');
@@ -557,44 +719,79 @@ const app = createApp({
       }
     }
 
-    /**
-     * Cetak / Export Rekap Pasien
-     */
     function printPatientReport() {
       window.print();
+    }
+
+    function handleGlobalKeydown(e) {
+      if (e.key !== 'Escape') return;
+      if (isQrModalOpen.value) {
+        isQrModalOpen.value = false;
+      } else if (isEditPatientModalOpen.value) {
+        isEditPatientModalOpen.value = false;
+      } else if (isConfigModalOpen.value) {
+        isConfigModalOpen.value = false;
+      } else if (isAddPatientModalOpen.value) {
+        isAddPatientModalOpen.value = false;
+      } else if (isPatientModalOpen.value) {
+        closePatientDetail();
+      }
     }
 
     // -------------------------------------------------------------------------
     // 6. LIFECYCLE HOOKS
     // -------------------------------------------------------------------------
-    onMounted(() => {
-      // Periksa apakah pengguna sebelumnya sudah tersimpan di session
+    onMounted(async () => {
+      window.addEventListener('keydown', handleGlobalKeydown);
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const qrParam = (urlParams.get('p') || urlParams.get('patient') || '').trim();
+      if (qrParam) {
+        qrTargetPatientId.value = qrParam;
+        loginRoleTab.value = 'pasien';
+        loginForm.identifier = qrParam;
+      }
+
       const savedUser = window.srKitApi.getCurrentUser();
       if (savedUser) {
         currentUser.value = savedUser;
-        currentView.value = 'dashboard';
-        loadPatients();
+        await enterAuthenticatedView();
       }
     });
 
+    onUnmounted(() => {
+      window.removeEventListener('keydown', handleGlobalKeydown);
+      clearRefreshTimer();
+      destroyChart();
+    });
+
     return {
-      // State
       currentView,
       currentUser,
+      loginRoleTab,
+      qrTargetPatientId,
+      isPatientRole,
       isLoading,
       isSubmittingLog,
       isSubmittingPatient,
+      isUpdatingPatient,
       loginForm,
       patients,
       selectedPatient,
       dailyLogs,
       isPatientModalOpen,
       isAddPatientModalOpen,
+      isEditPatientModalOpen,
+      isQrModalOpen,
       isConfigModalOpen,
+      qrModalPatient,
+      qrPortalUrl,
+      qrSvgMarkup,
       searchQuery,
       filterCategory,
       logForm,
       patientForm,
+      editPatientForm,
       gasEndpointInput,
       gasApiKeyInput,
       targetSheetUrl,
@@ -603,7 +800,6 @@ const app = createApp({
       initDbLoading,
       toasts,
 
-      // Computed
       totalPatientsCount,
       countRingan,
       countSedang,
@@ -611,8 +807,9 @@ const app = createApp({
       filteredPatients,
       averageRom,
       totalMinutesTrained,
+      latestHardwareSession,
 
-      // Methods
+      switchLoginRoleTab,
       quickLogin,
       handleLogin,
       handleLogout,
@@ -623,6 +820,12 @@ const app = createApp({
       submitDailyLog,
       openAddPatientModal,
       submitNewPatient,
+      openEditPatientModal,
+      submitEditPatient,
+      openQrModal,
+      copyQrUrl,
+      parseLogHw,
+      resetTableFilters,
       saveGasConfig,
       testGasConnection,
       initGoogleSheetsDb,
@@ -631,5 +834,4 @@ const app = createApp({
   }
 });
 
-// Mount Vue ke DOM
 app.mount('#app');

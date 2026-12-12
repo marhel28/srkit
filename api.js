@@ -7,7 +7,7 @@
  */
 
 const TARGET_SPREADSHEET_ID = '11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o';
-const SCHEMA_VERSION = '2026-12-13-real-1p-v2';
+const SCHEMA_VERSION = '2026-12-13-live-v3';
 
 const STORAGE_KEYS = {
   SCHEMA: 'srkit_schema_version',
@@ -84,6 +84,7 @@ function initLocalStorageMock() {
     localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(DEFAULT_LOGS));
     localStorage.removeItem(STORAGE_KEYS.USER);
     localStorage.removeItem(STORAGE_KEYS.DEMO_PASSWORDS);
+    localStorage.removeItem(STORAGE_KEYS.MODE);
     localStorage.setItem(STORAGE_KEYS.SCHEMA, SCHEMA_VERSION);
     return;
   }
@@ -97,7 +98,7 @@ function initLocalStorageMock() {
 
 initLocalStorageMock();
 
-const DEFAULT_GAS_URL = '';
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz5pY6SBN3U5mC7FKn6RuCRhm7acqCMsBdXArAUzsD7L4THL7i1psj1qzNxn8eR4_-F1g/exec';
 const DEFAULT_API_KEY = '';
 
 function isPatientRoleStr(role) {

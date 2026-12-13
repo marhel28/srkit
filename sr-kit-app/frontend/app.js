@@ -486,6 +486,32 @@ const app = createApp({
       return `Kurang ${target - avg}% dari target ${target}%`;
     });
 
+    const DAILY_AXIS_TARGET = 10;
+
+    const getTodayWibIso = () => {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Jakarta',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(new Date());
+        const map = {};
+        parts.forEach((p) => { if (p.type !== 'literal') map[p.type] = p.value; });
+        if (map.year && map.month && map.day) return `${map.year}-${map.month}-${map.day}`;
+      } catch (e) {
+        // Fallback ke waktu lokal +7 jam
+      }
+      const wib = new Date(Date.now() + 7 * 3600 * 1000);
+      return wib.toISOString().slice(0, 10);
+    };
+
+    const normalizeDateIso = (raw) => {
+      const s = String(raw || '').trim();
+      const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : s;
+    };
+
     const latestHardwareSession = computed(() => {
       if (!dailyLogs.value.length) return null;
       for (let i = dailyLogs.value.length - 1; i >= 0; i--) {
@@ -498,23 +524,76 @@ const app = createApp({
       return null;
     });
 
-    const latestMovementAxes = computed(() => {
-      const session = latestHardwareSession.value;
-      if (!session) return [];
-      const hw = session.hw;
-      return [
-        { key: 'fleksi', label: 'Fleksi', reps: hw.fleksiReps },
-        { key: 'ekstensi', label: 'Ekstensi', reps: hw.ekstensiReps },
-        { key: 'abduksi', label: 'Abduksi', reps: hw.abduksiReps },
-        { key: 'aduksi', label: 'Aduksi', reps: hw.aduksiReps },
-        { key: 'rotasi', label: 'Rotasi', reps: hw.rotasiReps }
+    const dailyTargetSummary = computed(() => {
+      const todayIso = getTodayWibIso();
+      const sums = { fleksi: 0, ekstensi: 0, abduksi: 0, aduksi: 0, rotasi: 0 };
+      let sessionCount = 0;
+
+      for (let i = 0; i < dailyLogs.value.length; i++) {
+        const log = dailyLogs.value[i];
+        if (normalizeDateIso(log.date) !== todayIso) continue;
+        const hw = window.srKitApi.parseHardwareMetrics(log);
+        if (!hw.isHardware) continue;
+        sessionCount++;
+        sums.fleksi += Number(hw.fleksiReps) || 0;
+        sums.ekstensi += Number(hw.ekstensiReps) || 0;
+        sums.abduksi += Number(hw.abduksiReps) || 0;
+        sums.aduksi += Number(hw.aduksiReps) || 0;
+        sums.rotasi += Number(hw.rotasiReps) || 0;
+      }
+
+      const defs = [
+        { key: 'fleksi', label: 'Fleksi', reps: sums.fleksi },
+        { key: 'ekstensi', label: 'Ekstensi', reps: sums.ekstensi },
+        { key: 'abduksi', label: 'Abduksi', reps: sums.abduksi },
+        { key: 'aduksi', label: 'Aduksi', reps: sums.aduksi },
+        { key: 'rotasi', label: 'Rotasi', reps: sums.rotasi }
       ];
+
+      let completedAxes = 0;
+      let cappedTotal = 0;
+      let totalReps = 0;
+
+      const axes = defs.map((d) => {
+        const isDone = d.reps >= DAILY_AXIS_TARGET;
+        if (isDone) completedAxes++;
+        cappedTotal += Math.min(d.reps, DAILY_AXIS_TARGET);
+        totalReps += d.reps;
+        return {
+          key: d.key,
+          label: d.label,
+          reps: d.reps,
+          target: DAILY_AXIS_TARGET,
+          remaining: Math.max(0, DAILY_AXIS_TARGET - d.reps),
+          progressPct: d.reps > 0 ? Math.min(100, Math.round((d.reps / DAILY_AXIS_TARGET) * 100)) : 0,
+          statusKey: isDone ? 'done' : (d.reps > 0 ? 'progress' : 'pending'),
+          statusLabel: isDone ? 'Sudah terpenuhi' : (d.reps > 0 ? 'Proses' : 'Belum dilakukan')
+        };
+      });
+
+      const fulfilled = completedAxes === 5;
+      const compliancePct = Math.round((cappedTotal / (5 * DAILY_AXIS_TARGET)) * 100);
+      const statusBadgeText = fulfilled
+        ? 'Sudah Terpenuhi (5/5)'
+        : (totalReps > 0 ? `Proses Harian (${completedAxes}/5 Terpenuhi)` : 'Belum Dilakukan (0/5)');
+
+      return {
+        dateIso: todayIso,
+        targetPerAxis: DAILY_AXIS_TARGET,
+        sessionCount,
+        completedAxes,
+        totalAxes: 5,
+        totalReps,
+        compliancePct,
+        fulfilled,
+        statusBadgeText,
+        axes
+      };
     });
 
-    const maxAxisReps = computed(() => {
-      if (!latestMovementAxes.value.length) return 10;
-      return Math.max(10, ...latestMovementAxes.value.map(a => a.reps));
-    });
+    const latestMovementAxes = computed(() => dailyTargetSummary.value.axes);
+
+    const maxAxisReps = computed(() => DAILY_AXIS_TARGET);
 
     const orderedDailyLogs = computed(() => {
       return [...dailyLogs.value].reverse();
@@ -527,7 +606,7 @@ const app = createApp({
     // Print document state. Timestamp is captured per print, not per page load.
     const printGeneratedAt = ref('');
     const printDocNumber = computed(() => window.srKitReport.docNumber(selectedPatient.value?.id));
-    const printMovementRows = computed(() => window.srKitReport.buildMovementRows(latestMovementAxes.value));
+    const printMovementRows = computed(() => window.srKitReport.buildMovementRows(dailyTargetSummary.value.axes));
     const printTotalReps = computed(() => window.srKitReport.totalReps(printMovementRows.value));
     const printLastSessionDate = computed(() => {
       const last = orderedDailyLogs.value[0];
@@ -1128,6 +1207,7 @@ const app = createApp({
       totalMinutesTrained,
       targetGapText,
       latestHardwareSession,
+      dailyTargetSummary,
       latestMovementAxes,
       maxAxisReps,
       printGeneratedAt,

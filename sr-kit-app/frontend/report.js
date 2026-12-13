@@ -61,12 +61,15 @@
 
     return list.map(function (axis) {
       var reps = Number(axis.reps) || 0;
+      var target = Number(axis.target) || 10;
+      var statusText = reps >= target ? 'Sudah terpenuhi' : (reps > 0 ? 'Proses (' + reps + '/' + target + ')' : 'Belum dilakukan');
       return {
         key: axis.key,
         label: axis.label,
         reps: reps,
+        target: target,
         share: total > 0 ? Math.round((reps / total) * 100) : 0,
-        status: reps > 0 ? 'Tercatat' : 'Belum dilakukan'
+        status: statusText
       };
     });
   }

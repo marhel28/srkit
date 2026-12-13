@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SR Kit · Portal Monitoring Rehabilitasi Stroke</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230F5C59'/%3E%3Cpath d='M14 34h9l5-13 8 24 5-11h9' fill='none' stroke='%23FFFFFF' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230F4C81'/%3E%3Cpath d='M14 34h9l5-13 8 24 5-11h9' fill='none' stroke='%23FFFFFF' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -12,15 +12,15 @@
       theme: {
         extend: {
           colors: {
-            canvas: '#F6F7F4',
+            canvas: '#F3F6FA',
             paper: '#FFFFFF',
-            tint: '#EBF1EE',
-            ink: '#132026',
-            muted: '#475569',
+            tint: '#E6EEF7',
+            ink: '#0E1A26',
+            muted: '#45566B',
             brand: {
-              DEFAULT: '#0F5C59',
-              deep: '#0C4A47',
-              soft: '#E6F2F1'
+              DEFAULT: '#0F4C81',
+              deep: '#0A3A63',
+              soft: '#E3EDF7'
             },
             ambermark: {
               DEFAULT: '#B45309',
@@ -32,8 +32,8 @@
               soft: '#FFE4E6',
               ink: '#9F1239'
             },
-            ctrlborder: '#76857D',
-            hairline: '#D8DFD9'
+            ctrlborder: '#5F7488',
+            hairline: '#D3DEE9'
           }
         }
       }
@@ -44,6 +44,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="print.css">
 </head>
 <body class="bg-canvas min-h-screen text-ink antialiased flex flex-col justify-between">
 
@@ -228,21 +229,21 @@
     </main>
 
     <template v-else>
-      <header class="header-bar no-print">
+      <header class="header-bar on-dark no-print">
         <nav aria-label="Navigasi Utama" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="flex items-center justify-between min-h-[68px] py-2 gap-3">
 
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-lg bg-brand flex items-center justify-center shrink-0" aria-hidden="true">
+              <div class="w-10 h-10 rounded-lg bg-paper flex items-center justify-center shrink-0" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                  <path d="M2 13h4l2.5-6 4 11 2.5-5H22" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M2 13h4l2.5-6 4 11 2.5-5H22" stroke="#0A3A63" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </div>
               <div class="min-w-0">
-                <h1 class="text-base sm:text-lg font-extrabold text-ink leading-tight truncate">
+                <h1 class="text-base sm:text-lg font-extrabold text-white leading-tight truncate">
                   {{ isPatientRole ? 'Portal Pasien SR Kit' : 'SR Kit Klinis' }}
                 </h1>
-                <p class="text-xs text-muted truncate">
+                <p class="text-xs text-white/70 truncate">
                   {{ isLiveApi ? 'Google Sheets Live' : 'Mode Demo Lokal' }}
                   <span class="hidden sm:inline"> · {{ isPatientRole ? 'Pantau Latihan Pribadi' : 'Evaluasi & QR Pasien' }}</span>
                 </p>
@@ -256,7 +257,7 @@
                 @click="openConfigModal"
                 title="Pengaturan API Endpoint"
                 aria-label="Pengaturan API Endpoint"
-                class="clinical-btn px-2.5 text-ink hover:bg-tint border border-ctrlborder flex items-center gap-1.5 text-xs font-bold"
+                class="clinical-btn px-2.5 text-white hover:bg-white/10 border border-white/35 flex items-center gap-1.5 text-xs font-bold"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="12" cy="12" r="3"/>
@@ -265,13 +266,13 @@
                 <span class="hidden md:inline">API</span>
               </button>
 
-              <div class="flex items-center gap-2.5 pl-2 border-l border-hairline">
-                <div class="w-9 h-9 rounded-lg bg-brand-soft text-brand-deep border border-brand flex items-center justify-center font-bold text-xs shrink-0" aria-hidden="true">
+              <div class="flex items-center gap-2.5 pl-2 border-l border-white/25">
+                <div class="w-9 h-9 rounded-lg bg-white/15 text-white border border-white/35 flex items-center justify-center font-bold text-xs shrink-0" aria-hidden="true">
                   {{ getInitials(currentUser?.name) }}
                 </div>
                 <div class="hidden md:block text-left">
-                  <p class="text-xs font-bold text-ink leading-tight">{{ currentUser?.name }}</p>
-                  <p class="text-xs text-muted leading-tight mt-0.5">
+                  <p class="text-xs font-bold text-white leading-tight">{{ currentUser?.name }}</p>
+                  <p class="text-xs text-white/70 leading-tight mt-0.5">
                     {{ currentUser?.role }}{{ currentUser?.patientId ? ' (' + currentUser.patientId + ')' : '' }}
                   </p>
                 </div>
@@ -282,7 +283,7 @@
                 @click="handleLogout(false)"
                 title="Keluar dari akun"
                 aria-label="Keluar dari akun"
-                class="clinical-btn px-3 text-xs font-bold text-rosemark-ink bg-rosemark-soft hover:bg-rosemark hover:text-white border border-rosemark flex items-center gap-1.5"
+                class="clinical-btn px-3 text-xs font-bold text-white border border-white/35 hover:bg-rosemark hover:border-rosemark flex items-center gap-1.5"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -407,9 +408,9 @@
                       {{ axis.reps }} rep
                     </span>
                   </div>
-                  <div class="w-full h-2.5 rounded-sm bg-tint overflow-hidden border border-hairline">
+                  <div class="w-full h-2 rounded-full bg-tint overflow-hidden">
                     <div
-                      :class="['h-full', axis.reps === 0 ? 'bg-ambermark' : 'bg-brand']"
+                      :class="['h-full rounded-full', axis.reps === 0 ? 'bg-ambermark' : 'bg-brand']"
                       :style="{ width: axis.reps > 0 ? Math.max(4, Math.min(100, Math.round((axis.reps / maxAxisReps) * 100))) + '%' : '0%' }"
                     ></div>
                   </div>
@@ -671,9 +672,9 @@
           </div>
 
           <div class="mt-5 pt-4 border-t border-hairline grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-            <div class="px-3 py-2 rounded-lg bg-canvas border border-hairline">
-              <span class="text-xs font-semibold text-muted block">Total Pasien</span>
-              <span class="font-mono-num text-xl font-extrabold text-ink">{{ totalPatientsCount }}</span>
+            <div class="px-3 py-2 rounded-lg bg-brand-soft border border-brand">
+              <span class="text-xs font-semibold text-brand-deep block">Total Pasien</span>
+              <span class="font-mono-num text-xl font-extrabold text-brand-deep">{{ totalPatientsCount }}</span>
             </div>
             <div class="px-3 py-2 rounded-lg bg-canvas border border-hairline">
               <span class="text-xs font-semibold text-muted block">Stroke Ringan</span>
@@ -1500,8 +1501,199 @@
       </div>
     </footer>
 
+    <!-- A4 print document. Hidden on screen, replaces the viewport when printing. -->
+    <section id="print-report" class="print-report" aria-label="Laporan evaluasi rehabilitasi pasien untuk dicetak">
+
+      <div class="rp-head">
+        <div class="rp-head-id">
+          <span class="rp-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M2 13h4l2.5-6 4 11 2.5-5H22" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <div>
+            <p class="rp-org">SR-KIT · Stroke Rehabilitation Kit</p>
+            <p class="rp-org-sub">Unit Rehabilitasi Medik</p>
+          </div>
+        </div>
+        <table class="rp-meta">
+          <tr><th>No. Laporan</th><td>{{ printDocNumber }}</td></tr>
+          <tr><th>Tanggal Cetak</th><td>{{ printGeneratedAt }}</td></tr>
+          <tr><th>Dicetak Oleh</th><td>{{ currentUser?.name }}</td></tr>
+        </table>
+      </div>
+
+      <hr class="rp-rule">
+
+      <div class="rp-title">
+        <h1>Laporan Evaluasi Rehabilitasi Pasien</h1>
+        <p>Rekap sesi latihan berbasis alat SR-KIT (Watch dan Station Wearable)</p>
+      </div>
+
+      <h2 class="rp-h2">A. Identitas Pasien</h2>
+      <table class="rp-table rp-kv">
+        <tbody>
+          <tr>
+            <th>ID Pasien</th><td class="rp-mono">{{ selectedPatient?.id }}</td>
+            <th>Nama</th><td class="rp-strong">{{ selectedPatient?.name }}</td>
+          </tr>
+          <tr>
+            <th>Umur</th><td class="rp-mono">{{ selectedPatient?.age }} tahun</td>
+            <th>Jenis Kelamin</th><td>{{ selectedPatient?.gender }}</td>
+          </tr>
+          <tr>
+            <th>Kategori Stroke</th><td>Stroke {{ selectedPatient?.strokeCategory }}</td>
+            <th>Target ROM</th><td class="rp-mono">{{ selectedPatient?.targetRom }}%</td>
+          </tr>
+          <tr>
+            <th>DPJP</th><td>{{ selectedPatient?.doctorInCharge }}</td>
+            <th>Status Latihan</th><td>{{ selectedPatient?.exerciseStatus }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="rp-h2">B. Ringkasan Klinis</h2>
+      <table class="rp-table rp-kv">
+        <tbody>
+          <tr>
+            <th>Total Sesi</th><td class="rp-mono">{{ orderedDailyLogs.length }} sesi</td>
+            <th>Total Durasi</th><td class="rp-mono">{{ totalMinutesTrained }} menit</td>
+          </tr>
+          <tr>
+            <th>ROM Rata-rata</th><td class="rp-mono">{{ averageRom }}%</td>
+            <th>Target ROM</th><td class="rp-mono">{{ selectedPatient?.targetRom || 85 }}%</td>
+          </tr>
+          <tr>
+            <th>Selisih Target</th><td class="rp-mono">{{ printTargetDelta }}</td>
+            <th>Sesi Terakhir</th><td class="rp-mono">{{ printLastSessionDate }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="rp-h2">C. Hasil Sesi Alat Terakhir</h2>
+      <table class="rp-table rp-axes">
+        <colgroup>
+          <col>
+          <col style="width:26mm">
+          <col style="width:26mm">
+          <col style="width:40mm">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Sumbu Gerak</th>
+            <th class="rp-th-num">Repetisi</th>
+            <th class="rp-th-num">Porsi Sesi</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="axis in printMovementRows" :key="'print-axis-' + axis.key">
+            <td>{{ axis.label }}</td>
+            <td class="num">{{ axis.reps }}</td>
+            <td class="num">{{ axis.share }}%</td>
+            <td class="rp-status">{{ axis.status }}</td>
+          </tr>
+          <tr v-if="!printMovementRows.length">
+            <td colspan="4" class="rp-empty">Belum ada sesi alat yang tercatat pada sistem.</td>
+          </tr>
+        </tbody>
+        <tfoot v-if="printMovementRows.length">
+          <tr>
+            <td>Total Repetisi</td>
+            <td class="num">{{ printTotalReps }}</td>
+            <td class="num">100%</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+      <p v-if="latestHardwareSession" class="rp-note">
+        ROM puncak {{ latestHardwareSession.hw.peakRomDeg || '-' }} derajat, kepatuhan target
+        {{ latestHardwareSession.hw.complianceScore }}%, baterai Watch
+        {{ latestHardwareSession.hw.watchBattery !== null ? latestHardwareSession.hw.watchBattery + '%' : 'tidak terbaca' }}.
+        Sesi terakhir tercatat {{ formatFullDate(latestHardwareSession.log.date) }}
+        ({{ latestHardwareSession.log.session }}).
+      </p>
+
+      <h2 class="rp-h2">D. Riwayat Sesi Latihan</h2>
+      <table class="rp-table rp-history">
+        <colgroup>
+          <col style="width:8mm">
+          <col style="width:26mm">
+          <col style="width:14mm">
+          <col style="width:14mm">
+          <col style="width:12mm">
+          <col style="width:9mm">
+          <col style="width:9mm">
+          <col style="width:10mm">
+          <col style="width:10mm">
+          <col style="width:9mm">
+          <col style="width:14mm">
+          <col>
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="rp-th-num">No</th>
+            <th>Tanggal &amp; Jam</th>
+            <th>Sesi</th>
+            <th class="rp-th-num">Durasi</th>
+            <th class="rp-th-num">ROM</th>
+            <th class="rp-th-num" title="Fleksi">F</th>
+            <th class="rp-th-num" title="Ekstensi">E</th>
+            <th class="rp-th-num" title="Abduksi">Ab</th>
+            <th class="rp-th-num" title="Aduksi">Ad</th>
+            <th class="rp-th-num" title="Rotasi">R</th>
+            <th class="rp-th-num">Baterai</th>
+            <th>Dicatat Oleh</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in printSessionRows" :key="'print-row-' + row.id">
+            <td class="num">{{ row.no }}</td>
+            <td>{{ row.date }}<span v-if="row.time" class="rp-sub">{{ row.time }}</span></td>
+            <td>{{ row.session }}</td>
+            <td class="num">{{ row.duration }}</td>
+            <td class="num">{{ row.rom }}</td>
+            <td class="num">{{ row.f }}</td>
+            <td class="num">{{ row.e }}</td>
+            <td class="num">{{ row.ab }}</td>
+            <td class="num">{{ row.ad }}</td>
+            <td class="num">{{ row.r }}</td>
+            <td class="num">{{ row.battery }}</td>
+            <td>{{ row.recordedBy }}</td>
+          </tr>
+          <tr v-if="!printSessionRows.length">
+            <td colspan="12" class="rp-empty">Belum ada sesi latihan tercatat untuk pasien ini.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="rp-note">
+        F Fleksi, E Ekstensi, Ab Abduksi, Ad Aduksi, R Rotasi. Tanda "-" berarti data tidak dikirim perangkat.
+        Diurutkan dari sesi terbaru.
+      </p>
+
+      <div class="rp-sign">
+        <div>
+          <p>Diperiksa oleh,</p>
+          <p class="rp-sign-name">{{ selectedPatient?.doctorInCharge }}</p>
+          <p>Dokter Penanggung Jawab</p>
+        </div>
+        <div>
+          <p>Dicetak oleh,</p>
+          <p class="rp-sign-name">{{ currentUser?.name }}</p>
+          <p>{{ currentUser?.role }}</p>
+        </div>
+      </div>
+
+      <div class="rp-foot">
+        <span>SR-KIT · Laporan Evaluasi Rehabilitasi</span>
+        <span>{{ printDocNumber }} · {{ printGeneratedAt }}</span>
+      </div>
+
+    </section>
+
   </div>
 
+  <script src="report.js"></script>
   <script src="api.js"></script>
   <script src="app.js"></script>
 </body>

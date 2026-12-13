@@ -1,0 +1,282 @@
+/* ==========================================================================
+   SR-KIT print document (A4 portrait)
+   Screen view never renders this block. `window.print()` swaps the viewport
+   for one sheet: letterhead, four numbered tables, signature, repeating footer.
+   Tokens mirror style.css; keep the hex values in sync if the palette moves.
+   ========================================================================== */
+
+.print-report {
+  display: none;
+}
+
+/* ---- letterhead ---------------------------------------------------------- */
+.rp-org {
+  font-size: 9.5pt;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+
+.rp-org-sub {
+  font-size: 8pt;
+  color: #45566b;
+  margin: 0.6mm 0 0;
+}
+
+.rp-meta {
+  border-collapse: collapse;
+  font-size: 8pt;
+}
+
+.rp-meta th {
+  text-align: left;
+  font-weight: 600;
+  color: #45566b;
+  padding: 0 4mm 0.8mm 0;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.rp-meta td {
+  padding: 0 0 0.8mm;
+  vertical-align: top;
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-mark {
+  width: 9mm;
+  height: 9mm;
+  border-radius: 2mm;
+  background: #0f4c81;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+/* ---- headings ------------------------------------------------------------ */
+.rp-title {
+  margin: 0 0 1mm;
+}
+
+.rp-title h1 {
+  font-size: 15pt;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.rp-title p {
+  font-size: 8.5pt;
+  color: #45566b;
+  margin: 1mm 0 0;
+}
+
+.rp-h2 {
+  font-size: 10pt;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  margin: 5mm 0 2mm;
+  padding-bottom: 1.2mm;
+  border-bottom: 1px solid #d3dee9;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+/* ---- tables -------------------------------------------------------------- */
+.rp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  line-height: 1.35;
+}
+
+.rp-table th,
+.rp-table td {
+  border: 1px solid #b9c7d6;
+  padding: 1.5mm 2mm;
+  vertical-align: top;
+  text-align: left;
+}
+
+.rp-table thead th {
+  background: #eef3f9;
+  font-size: 8pt;
+  font-weight: 700;
+  color: #0a3a63;
+}
+
+.rp-table tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.rp-table tfoot td {
+  font-weight: 700;
+  background: #f7fafc;
+}
+
+.rp-table .num {
+  text-align: right;
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rp-table .rp-th-num {
+  text-align: right;
+}
+
+/* identity / summary: label column never wraps tighter than its text */
+.rp-kv th {
+  background: #f7fafc;
+  font-weight: 600;
+  color: #45566b;
+  width: 26mm;
+  white-space: nowrap;
+}
+
+.rp-kv td {
+  width: auto;
+}
+
+.rp-mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-strong {
+  font-weight: 700;
+}
+
+.rp-kv .rp-strong {
+  font-weight: 700;
+}
+
+.rp-history {
+  font-size: 7.8pt;
+}
+
+.rp-history thead {
+  display: table-header-group;
+}
+
+.rp-history th,
+.rp-history td {
+  padding: 1.2mm 1.6mm;
+}
+
+.rp-sub {
+  display: block;
+  font-size: 6.8pt;
+  color: #45566b;
+  font-weight: 400;
+}
+
+.rp-empty {
+  text-align: center;
+  color: #45566b;
+  padding: 5mm 2mm;
+}
+
+.rp-note {
+  font-size: 7pt;
+  color: #45566b;
+  margin: 1.5mm 0 0;
+}
+
+.rp-status {
+  white-space: nowrap;
+}
+
+/* ---- signature ----------------------------------------------------------- */
+.rp-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12mm;
+  margin-top: 10mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.rp-sign p {
+  margin: 0;
+  font-size: 8.5pt;
+}
+
+.rp-sign-name {
+  margin-top: 14mm !important;
+  font-weight: 700;
+  border-top: 1px solid #45566b;
+  padding-top: 1.2mm;
+}
+
+/* ---- print shell --------------------------------------------------------- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 14mm 18mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    display: block !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    color: #0e1a26 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #app {
+    display: block !important;
+    background: #ffffff !important;
+  }
+
+  /* Everything the screen shows is discarded; only the report sheet survives. */
+  #app > *:not(.print-report) {
+    display: none !important;
+  }
+
+  .print-report {
+    display: block !important;
+    font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+    font-size: 9pt;
+    color: #0e1a26;
+  }
+
+  .rp-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8mm;
+  }
+
+  .rp-head-id {
+    display: flex;
+    align-items: center;
+    gap: 3mm;
+  }
+
+  .rp-rule {
+    border: 0;
+    border-top: 3px solid #0f4c81;
+    margin: 3mm 0 4mm;
+  }
+
+  .rp-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 6mm;
+    margin-top: 8mm;
+    font-size: 7pt;
+    color: #45566b;
+    border-top: 1px solid #d3dee9;
+    padding-top: 1.5mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

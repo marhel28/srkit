@@ -2,6 +2,22 @@
 
 const { createApp, ref, reactive, computed, onMounted, onUnmounted, nextTick } = Vue;
 
+// Single source for chart ink. Must stay in sync with the tokens in style.css and
+// tailwind.config in index.html; Chart.js cannot read CSS variables from a canvas.
+const CHART_COLORS = {
+  bar: '#C6D6E7',
+  barHover: '#9FBBD6',
+  barBorder: '#5F7488',
+  rom: '#0F4C81',
+  romFill: 'rgba(15, 76, 129, 0.08)',
+  point: '#FFFFFF',
+  target: '#B45309',
+  ink: '#0E1A26',
+  muted: '#45566B',
+  grid: '#DCE5EF'
+};
+
+
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'button:not([disabled])',
@@ -201,9 +217,9 @@ const app = createApp({
               type: 'bar',
               label: isNarrow ? 'Durasi (m)' : 'Durasi (Menit)',
               data: durationData.length ? durationData : [0],
-              backgroundColor: '#CBD5E1',
-              hoverBackgroundColor: '#94A3B8',
-              borderColor: '#64748B',
+              backgroundColor: CHART_COLORS.bar,
+              hoverBackgroundColor: CHART_COLORS.barHover,
+              borderColor: CHART_COLORS.barBorder,
               borderWidth: 1,
               borderRadius: 4,
               barThickness: isNarrow ? 16 : 24,
@@ -214,11 +230,11 @@ const app = createApp({
               type: 'line',
               label: isNarrow ? 'ROM %' : 'Capaian ROM (%)',
               data: romData.length ? romData : [0],
-              borderColor: '#0F5C59',
-              backgroundColor: 'rgba(15, 92, 89, 0.08)',
+              borderColor: CHART_COLORS.rom,
+              backgroundColor: CHART_COLORS.romFill,
               borderWidth: 2.5,
-              pointBackgroundColor: '#FFFFFF',
-              pointBorderColor: '#0F5C59',
+              pointBackgroundColor: CHART_COLORS.point,
+              pointBorderColor: CHART_COLORS.rom,
               pointBorderWidth: 2,
               pointRadius: isNarrow ? 4 : 5,
               pointHoverRadius: 7,
@@ -231,7 +247,7 @@ const app = createApp({
               type: 'line',
               label: isNarrow ? `Target ${targetRom}%` : `Target (${targetRom}%)`,
               data: targetSeries.length ? targetSeries : [targetRom],
-              borderColor: '#B45309',
+              borderColor: CHART_COLORS.target,
               borderWidth: 1.75,
               borderDash: [5, 4],
               pointRadius: 0,
@@ -262,7 +278,7 @@ const app = createApp({
                 usePointStyle: true,
                 boxWidth: 8,
                 padding: isNarrow ? 8 : 16,
-                color: '#132026',
+                color: CHART_COLORS.ink,
                 font: {
                   family: "'Plus Jakarta Sans', sans-serif",
                   size: isNarrow ? 10.5 : 12,
@@ -271,7 +287,7 @@ const app = createApp({
               }
             },
             tooltip: {
-              backgroundColor: '#132026',
+              backgroundColor: CHART_COLORS.ink,
               titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
               bodyFont: { family: "'IBM Plex Mono', monospace", size: 11 },
               padding: 12,
@@ -301,7 +317,7 @@ const app = createApp({
             x: {
               grid: { display: false },
               ticks: {
-                color: '#475569',
+                color: CHART_COLORS.muted,
                 maxRotation: 0,
                 autoSkip: isNarrow || displayLogs.length > 10,
                 maxTicksLimit: isNarrow ? 5 : 10,
@@ -317,17 +333,17 @@ const app = createApp({
               title: {
                 display: true,
                 text: 'Menit',
-                color: '#475569',
+                color: CHART_COLORS.muted,
                 font: { weight: '600', size: 11 }
               },
               min: 0,
               max: Math.max(50, Math.ceil((Math.max(...durationData, 30) + 10) / 10) * 10),
               ticks: {
-                color: '#475569',
+                color: CHART_COLORS.muted,
                 stepSize: 10
               },
               grid: {
-                color: '#E2E8E2'
+                color: CHART_COLORS.grid
               }
             },
             yRom: {
@@ -336,13 +352,13 @@ const app = createApp({
               title: {
                 display: true,
                 text: 'ROM %',
-                color: '#0F5C59',
+                color: CHART_COLORS.rom,
                 font: { weight: '600', size: 11 }
               },
               min: 0,
               max: 110,
               ticks: {
-                color: '#0F5C59',
+                color: CHART_COLORS.rom,
                 stepSize: 20,
                 callback(val) {
                   return val <= 100 ? val + '%' : '';
@@ -506,6 +522,30 @@ const app = createApp({
 
     const displayedDailyLogs = computed(() => {
       return orderedDailyLogs.value.slice(0, visibleLogLimit.value);
+    });
+
+    // Print document state. Timestamp is captured per print, not per page load.
+    const printGeneratedAt = ref('');
+    const printDocNumber = computed(() => window.srKitReport.docNumber(selectedPatient.value?.id));
+    const printMovementRows = computed(() => window.srKitReport.buildMovementRows(latestMovementAxes.value));
+    const printTotalReps = computed(() => window.srKitReport.totalReps(printMovementRows.value));
+    const printLastSessionDate = computed(() => {
+      const last = orderedDailyLogs.value[0];
+      return last ? formatFullDate(last.date) : '-';
+    });
+    const printTargetDelta = computed(() => {
+      if (!dailyLogs.value.length) return 'Belum ada data';
+      const target = Number(selectedPatient.value?.targetRom) || 85;
+      const diff = averageRom.value - target;
+      return (diff >= 0 ? '+' : '') + diff + '% dari target';
+    });
+    const printSessionRows = computed(() => {
+      return window.srKitReport.buildSessionRows(
+        orderedDailyLogs.value,
+        log => window.srKitApi.parseHardwareMetrics(log),
+        formatFullDate,
+        formatLocalTime
+      );
     });
 
     function showMoreLogs() {
@@ -953,6 +993,23 @@ const app = createApp({
     }
 
     function printPatientReport() {
+      if (!selectedPatient.value) {
+        showToast('Pilih pasien terlebih dahulu sebelum mencetak ringkasan.', 'warning');
+        return;
+      }
+
+      printGeneratedAt.value = window.srKitReport.stamp();
+
+      // Chrome prints document.title in its own header, so name the record while the
+      // dialog is open and restore it afterwards.
+      const previousTitle = document.title;
+      document.title = `Laporan ${selectedPatient.value.id} - ${selectedPatient.value.name}`;
+      const restoreTitle = () => {
+        document.title = previousTitle;
+        window.removeEventListener('afterprint', restoreTitle);
+      };
+      window.addEventListener('afterprint', restoreTitle);
+
       window.print();
     }
 
@@ -1073,6 +1130,13 @@ const app = createApp({
       latestHardwareSession,
       latestMovementAxes,
       maxAxisReps,
+      printGeneratedAt,
+      printDocNumber,
+      printMovementRows,
+      printTotalReps,
+      printLastSessionDate,
+      printTargetDelta,
+      printSessionRows,
 
       getInitials,
       formatLocalTime,

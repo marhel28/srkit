@@ -1,17 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --bg-canvas: #f6f7f4;
+  --bg-canvas: #f3f6fa;
   --bg-paper: #ffffff;
-  --bg-tint: #ebf1ee;
-  --ink-primary: #132026;
-  --ink-muted: #475569;
-  --brand-teal: #0f5c59;
-  --brand-teal-deep: #0c4a47;
+  --bg-tint: #e6eef7;
+  --ink-primary: #0e1a26;
+  --ink-muted: #45566b;
+  --brand: #0f4c81;
+  --brand-deep: #0a3a63;
+  --brand-soft: #e3edf7;
   --accent-amber: #b45309;
   --sem-rose: #be123c;
-  --border-control: #76857d;
-  --border-hairline: #d8dfd9;
+  --border-control: #5f7488;
+  --border-hairline: #d3dee9;
 }
 
 [v-cloak] {
@@ -33,7 +34,7 @@ body {
 
 /* Focus outline stays crisp across keyboard Tab flow (WCAG 1.4.11 >= 3:1) */
 :focus-visible {
-  outline: 2px solid var(--brand-teal);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
@@ -95,7 +96,7 @@ body {
 }
 
 .clinical-input:focus {
-  border-color: var(--brand-teal);
+  border-color: var(--brand);
 }
 
 .clinical-btn {
@@ -113,8 +114,8 @@ body {
 }
 
 .header-bar {
-  background-color: var(--bg-paper);
-  border-bottom: 1px solid var(--border-hairline);
+  background-color: var(--brand-deep);
+  border-bottom: 1px solid var(--brand-deep);
 }
 
 /* Modal & toast transitions obey MOTION 1 (calm, minimal displacement) */
@@ -156,35 +157,4 @@ tbody tr {
   transition: background-color 0.12s ease;
 }
 
-/* Print sheet styles keep dark ink on clean paper without interactive controls */
-@media print {
-  body {
-    background: #ffffff !important;
-    color: #132026 !important;
-  }
-  .no-print {
-    display: none !important;
-  }
-  .clinical-sheet,
-  .clinical-sheet-tint {
-    border-color: #cbd5e1 !important;
-  }
-  .print-modal-root {
-    position: static !important;
-    inset: auto !important;
-    background: #ffffff !important;
-    padding: 0 !important;
-    overflow: visible !important;
-  }
-  .print-modal-card {
-    box-shadow: none !important;
-    border: 1px solid #cbd5e1 !important;
-    max-height: none !important;
-    overflow: visible !important;
-    max-width: 100% !important;
-  }
-  .print-modal-body {
-    overflow: visible !important;
-    background: #ffffff !important;
-  }
-}
+/* Print document styles live in print.css so screen CSS stays free of @media print. */

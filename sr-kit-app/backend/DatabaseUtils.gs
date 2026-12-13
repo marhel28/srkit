@@ -514,7 +514,9 @@ function getPatientDailySummary(patientId) {
     lastRomPct: Number(latest.romPercentage) || 0,
     lastPeakRomDeg: Number(latest.peakRomDeg) || 0,
     lastDurMin: Number(latest.durationMinutes) || 0,
-    lastCompliancePct: Number(latest.complianceScore) || Number(latest.romPercentage) || 0,
+    lastCompliancePct: (latest.complianceScore !== '' && latest.complianceScore !== undefined && latest.complianceScore !== null)
+      ? Number(latest.complianceScore)
+      : (Number(latest.romPercentage) || 0),
     lastDate: formatDateFieldWib(latest.date),
     lastSession: String(latest.session || ''),
     hasData: true

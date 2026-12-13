@@ -462,10 +462,11 @@ const api = {
       log.fleksiReps !== '' && log.fleksiReps !== undefined && log.fleksiReps !== null;
 
     if (hasStructured) {
+      const hasCompliance = log.complianceScore !== '' && log.complianceScore !== undefined && log.complianceScore !== null;
       return {
         isHardware: String(log.source || '').includes('Hardware') || String(log.source || '').includes('Station') || notes.includes('[SR-KIT'),
         peakRomDeg: Number(log.peakRomDeg) || 0,
-        complianceScore: Number(log.complianceScore) || Number(log.romPercentage) || 0,
+        complianceScore: hasCompliance ? Number(log.complianceScore) : (Number(log.romPercentage) || 0),
         fleksiReps: Number(log.fleksiReps) || 0,
         ekstensiReps: Number(log.ekstensiReps) || 0,
         abduksiReps: Number(log.abduksiReps) || 0,

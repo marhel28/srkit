@@ -196,7 +196,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12mm;
-  margin-top: 6mm;
+  margin-top: 4mm;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -207,7 +207,7 @@
 }
 
 .rp-sign-name {
-  margin-top: 10mm !important;
+  margin-top: 8mm !important;
   font-weight: 700;
   border-top: 1px solid #45566b;
   padding-top: 1.2mm;

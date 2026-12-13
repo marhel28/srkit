@@ -78,7 +78,7 @@
   font-weight: 800;
   letter-spacing: 0.01em;
   text-transform: uppercase;
-  margin: 5mm 0 2mm;
+  margin: 3.5mm 0 1.8mm;
   padding-bottom: 1.2mm;
   border-bottom: 1px solid #d3dee9;
   break-after: avoid;
@@ -96,7 +96,7 @@
 .rp-table th,
 .rp-table td {
   border: 1px solid #b9c7d6;
-  padding: 1.5mm 2mm;
+  padding: 1.3mm 2mm;
   vertical-align: top;
   text-align: left;
 }
@@ -165,7 +165,7 @@
 
 .rp-history th,
 .rp-history td {
-  padding: 1.2mm 1.6mm;
+  padding: 1.1mm 1.6mm;
 }
 
 .rp-sub {
@@ -196,7 +196,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12mm;
-  margin-top: 10mm;
+  margin-top: 6mm;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -207,7 +207,7 @@
 }
 
 .rp-sign-name {
-  margin-top: 14mm !important;
+  margin-top: 10mm !important;
   font-weight: 700;
   border-top: 1px solid #45566b;
   padding-top: 1.2mm;
@@ -271,7 +271,7 @@
     display: flex;
     justify-content: space-between;
     gap: 6mm;
-    margin-top: 8mm;
+    margin-top: 5mm;
     font-size: 7pt;
     color: #45566b;
     border-top: 1px solid #d3dee9;

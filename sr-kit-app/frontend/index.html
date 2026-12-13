@@ -1607,8 +1607,8 @@
         </tfoot>
       </table>
       <p v-if="latestHardwareSession" class="rp-note">
-        ROM puncak {{ latestHardwareSession.hw.peakRomDeg || '-' }} derajat, kepatuhan target
-        {{ latestHardwareSession.hw.complianceScore }}%, baterai Watch
+        ROM puncak {{ latestHardwareSession.hw.peakRomDeg ? latestHardwareSession.hw.peakRomDeg + ' derajat' : 'tidak terbaca' }},
+        kepatuhan target {{ latestHardwareSession.hw.complianceScore }}%, baterai Watch
         {{ latestHardwareSession.hw.watchBattery !== null ? latestHardwareSession.hw.watchBattery + '%' : 'tidak terbaca' }}.
         Sesi terakhir tercatat {{ formatFullDate(latestHardwareSession.log.date) }}
         ({{ latestHardwareSession.log.session }}).

@@ -854,7 +854,7 @@ const app = createApp({
           loginError.value = (result && result.message) || 'ID Pasien, Email, atau kata sandi tidak cocok.';
         }
       } catch (err) {
-        loginError.value = 'Gagal menghubungi server otentikasi. Periksa koneksi internet atau pengaturan API.';
+        loginError.value = 'Tidak dapat terhubung ke layanan masuk. Periksa koneksi internet Anda lalu coba kembali.';
       } finally {
         isLoading.value = false;
       }
@@ -935,7 +935,7 @@ const app = createApp({
           await handleLogout(true);
           return;
         }
-        dashboardError.value = err.message || 'Gagal memuat daftar pasien dari Google Sheets.';
+        dashboardError.value = err.message || 'Gagal memuat daftar pasien. Periksa koneksi internet Anda lalu coba lagi.';
         showToast(dashboardError.value, 'error');
       } finally {
         isLoading.value = false;
@@ -955,7 +955,7 @@ const app = createApp({
           await handleLogout(true);
           return;
         }
-        portalError.value = err.message || 'Gagal memuat riwayat sesi latihan dari server.';
+        portalError.value = err.message || 'Gagal memuat riwayat sesi latihan. Silakan coba lagi.';
         showToast(portalError.value, 'error');
       } finally {
         isLogsLoading.value = false;
@@ -1026,7 +1026,7 @@ const app = createApp({
           return;
         }
         if (!silent) {
-          portalError.value = 'Gagal memuat ulang data dari server. Periksa koneksi lalu coba lagi.';
+          portalError.value = 'Gagal memperbarui data latihan. Periksa koneksi internet Anda lalu coba lagi.';
           showToast(portalError.value, 'error');
         }
       } finally {
@@ -1342,7 +1342,7 @@ const app = createApp({
       window.srKitApi.setEndpointUrl(gasEndpointInput.value, gasApiKeyInput.value);
       isLiveApi.value = window.srKitApi.isLiveMode();
       closeConfigModal();
-      showToast(isLiveApi.value ? 'Endpoint Google Apps Script tersimpan.' : 'Mode demo lokal aktif.', 'info');
+      showToast(isLiveApi.value ? 'Konfigurasi koneksi diperbarui.' : 'Mode offline lokal aktif.', 'info');
       if (currentView.value !== 'login') {
         enterAuthenticatedView();
       }
@@ -1356,7 +1356,7 @@ const app = createApp({
       connectionTestLoading.value = true;
       const res = await window.srKitApi.testConnection(gasEndpointInput.value, gasApiKeyInput.value);
       connectionTestLoading.value = false;
-      showToast(res.message || 'Uji koneksi selesai.', res.success ? 'success' : 'error', 4800);
+      showToast(res.message || 'Pemeriksaan koneksi selesai.', res.success ? 'success' : 'error', 4800);
     }
 
     async function initGoogleSheetsDb() {
@@ -1368,7 +1368,7 @@ const app = createApp({
       const res = await window.srKitApi.initRemoteDatabase(gasEndpointInput.value, gasApiKeyInput.value);
       initDbLoading.value = false;
       if (res && res.success) {
-        showToast(res.message || 'Struktur tabel Google Sheets siap.', 'success', 4500);
+        showToast(res.message || 'Basis data siap digunakan.', 'success', 4500);
       } else {
         showToast((res && (res.message || res.error)) || 'Gagal memverifikasi tabel database.', 'error', 5000);
       }
@@ -1628,7 +1628,7 @@ async function bootstrapSrKitApp() {
         <div style="max-width:520px;margin:64px auto;padding:24px;background:#fff;border:1px solid #d8e0e9;border-radius:8px;font-family:'IBM Plex Sans',sans-serif;color:#0f172a">
           <h1 style="font-size:18px;font-weight:700;margin:0 0 8px">Gagal Memuat Komponen Portal</h1>
           <p style="font-size:14px;color:#475569;margin:0">${String((err && err.message) || err)}</p>
-          <p style="font-size:12px;color:#475569;margin:12px 0 0">Jalankan portal melalui server HTTP atau HTTPS (Vercel), bukan file:// lokal.</p>
+          <p style="font-size:12px;color:#475569;margin:12px 0 0">Silakan buka portal melalui tautan resmi klinik.</p>
         </div>
       `;
     }

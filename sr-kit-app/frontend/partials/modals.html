@@ -6,7 +6,7 @@
       aria-labelledby="patient-modal-title"
       class="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 overflow-y-auto bg-ink/70 print-modal-root"
     >
-      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-5xl my-auto max-h-[94vh] flex flex-col overflow-hidden modal-enter-active print-modal-card">
+      <div class="bg-paper rounded-lg border border-ctrlborder shadow-2xl w-full max-w-5xl my-auto max-h-[94vh] flex flex-col overflow-hidden modal-enter-active print-modal-card">
 
         <div class="shrink-0 p-4 sm:p-6 bg-brand-deep text-white flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div class="flex items-start sm:items-center gap-3.5 min-w-0">
@@ -226,7 +226,7 @@
                 </div>
               </div>
               <p v-if="latestHardwareSession" class="mt-3 pt-3 border-t border-hairline text-xs text-muted tabular-nums">
-                Sesi alat terakhir: {{ formatFullDate(latestHardwareSession.log.date) }} ({{ latestHardwareSession.log.session }}) · ROM Puncak {{ latestHardwareSession.hw.peakRomDeg || '-' }}° · Baterai Watch {{ latestHardwareSession.hw.watchBattery !== null ? latestHardwareSession.hw.watchBattery + '%' : '-' }}
+                Sesi terakhir: {{ formatFullDate(latestHardwareSession.log.date) }} ({{ latestHardwareSession.log.session }}) · ROM Puncak {{ latestHardwareSession.hw.peakRomDeg || '-' }}° · Baterai Watch {{ latestHardwareSession.hw.watchBattery !== null ? latestHardwareSession.hw.watchBattery + '%' : '-' }}
               </p>
             </div>
           </template>
@@ -336,7 +336,7 @@
           <template v-else-if="modalActiveTab === 'evaluate'">
             <div class="bg-paper border border-hairline rounded-lg p-5 no-print">
               <h3 class="text-sm font-bold text-ink mb-1">Tambah Catatan Evaluasi Klinis</h3>
-              <p class="text-xs text-muted mb-4">Catatan manual ini akan diberi label sumber Manual Medis dan terpisah dari data otomatis alat Watch/Station.</p>
+              <p class="text-xs text-muted mb-4">Catatan manual ini akan diberi label sumber Manual Medis dan terpisah dari data sesi alat otomatis.</p>
 
               <form @submit.prevent="submitDailyLog" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
@@ -400,9 +400,9 @@
       aria-labelledby="add-patient-title"
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70 overflow-y-auto"
     >
-      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-lg my-auto overflow-hidden modal-enter-active">
+      <div class="bg-paper rounded-lg border border-ctrlborder shadow-2xl w-full max-w-lg my-auto overflow-hidden modal-enter-active">
         <div class="p-5 bg-brand-deep text-white flex items-center justify-between">
-          <h3 id="add-patient-title" class="text-base font-extrabold inline-flex items-center gap-2"><i class="ph ph-user-plus text-lg" aria-hidden="true"></i><span>Pendaftaran Pasien SR-Kit Baru</span></h3>
+          <h3 id="add-patient-title" class="text-base font-extrabold inline-flex items-center gap-2"><i class="ph ph-user-plus text-lg" aria-hidden="true"></i><span>Pendaftaran Pasien Baru</span></h3>
           <button type="button" @click="closeAddPatientModal" aria-label="Tutup modal pendaftaran pasien" class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-bold text-white hover:bg-white/15 inline-flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             <i class="ph ph-x text-sm" aria-hidden="true"></i>
             <span>Tutup</span>
@@ -475,7 +475,7 @@
       aria-labelledby="edit-patient-title"
       class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink/70 overflow-y-auto"
     >
-      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-lg my-auto overflow-hidden modal-enter-active">
+      <div class="bg-paper rounded-lg border border-ctrlborder shadow-2xl w-full max-w-lg my-auto overflow-hidden modal-enter-active">
         <div class="p-5 bg-brand-deep text-white flex items-center justify-between">
           <h3 id="edit-patient-title" class="text-base font-extrabold inline-flex items-center gap-2"><i class="ph ph-pencil-simple text-lg" aria-hidden="true"></i><span>Edit Profil Pasien ({{ editPatientForm.id }})</span></h3>
           <button type="button" @click="closeEditPatientModal" aria-label="Tutup modal edit pasien" class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-bold text-white hover:bg-white/15 inline-flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -551,7 +551,7 @@
       aria-labelledby="qr-modal-title"
       class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink/70 overflow-y-auto"
     >
-      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-md my-auto overflow-hidden modal-enter-active">
+      <div class="bg-paper rounded-lg border border-ctrlborder shadow-2xl w-full max-w-md my-auto overflow-hidden modal-enter-active">
         <div class="p-5 bg-brand-deep text-white flex items-center justify-between">
           <h3 id="qr-modal-title" class="text-base font-extrabold inline-flex items-center gap-2"><i class="ph ph-qr-code text-lg" aria-hidden="true"></i><span>QR Portal Pasien</span></h3>
           <button type="button" @click="closeQrModal" aria-label="Tutup modal QR Code" class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-bold text-white hover:bg-white/15 inline-flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -580,7 +580,7 @@
           <div class="p-3 rounded-lg bg-canvas border border-hairline text-left space-y-1">
             <p class="text-xs font-bold text-ink">Link Portal Pasien</p>
             <p class="font-mono tabular-nums text-xs text-brand break-all">{{ qrPortalUrl }}</p>
-            <p class="text-xs text-muted">Pindai kode ini atau QR di layar Station Mega, lalu masuk sebagai Pasien memakai ID <strong>{{ qrModalPatient?.id }}</strong>.</p>
+            <p class="text-xs text-muted">Pindai kode ini untuk membuka portal, lalu masuk sebagai Pasien memakai ID <strong>{{ qrModalPatient?.id }}</strong>.</p>
           </div>
 
           <div class="flex justify-center gap-2 pt-2">
@@ -591,111 +591,6 @@
             <button type="button" @click="closeQrModal" class="min-h-[44px] min-w-[44px] rounded-md px-5 py-2 text-xs font-bold bg-paper hover:bg-tint text-ink border border-ctrlborder transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
               Tutup
             </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div
-      v-if="isConfigModalOpen"
-      id="config-modal-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="config-modal-title"
-      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-ink/70 overflow-y-auto"
-    >
-      <div class="bg-paper rounded-xl border border-ctrlborder shadow-2xl w-full max-w-lg my-auto overflow-hidden modal-enter-active">
-        <div class="p-5 bg-brand-deep text-white flex items-center justify-between">
-          <h3 id="config-modal-title" class="text-base font-extrabold inline-flex items-center gap-2"><i class="ph ph-gear-six text-lg" aria-hidden="true"></i><span>Pengaturan API Google Apps Script</span></h3>
-          <button type="button" @click="closeConfigModal" aria-label="Tutup pengaturan API" class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-bold text-white hover:bg-white/15 inline-flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-            <i class="ph ph-x text-sm" aria-hidden="true"></i>
-            <span>Tutup</span>
-          </button>
-        </div>
-
-        <div class="p-6 space-y-4 text-sm">
-          <p class="text-xs text-muted">
-            Hubungkan frontend ke <strong>Google Apps Script Web App (/exec)</strong> agar seluruh hasil latihan Watch dan Station terbaca secara live.
-          </p>
-
-          <div class="p-3 rounded-lg bg-tint border border-hairline text-xs text-ink">
-            <div class="font-bold flex items-center justify-between gap-2">
-              <span class="inline-flex items-center gap-1.5"><i class="ph ph-table text-brand text-sm" aria-hidden="true"></i>Spreadsheet Target SR-Kit</span>
-              <a :href="targetSheetUrl" target="_blank" rel="noopener noreferrer" class="text-brand hover:underline font-bold whitespace-nowrap">
-                Buka Spreadsheet
-              </a>
-            </div>
-            <div class="font-mono tabular-nums text-xs text-muted mt-1 break-all">11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o</div>
-          </div>
-
-          <div>
-            <label for="gas-url-input" class="block text-xs font-bold text-ink mb-1">Google Apps Script Web App URL</label>
-            <input
-              id="gas-url-input"
-              type="url"
-              v-model="gasEndpointInput"
-              placeholder="https://script.google.com/macros/s/.../exec"
-              class="w-full text-xs font-mono tabular-nums px-3 py-2 min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink placeholder:text-muted/90 transition-colors focus:border-brand focus:ring-1 focus:ring-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            />
-            <p class="text-xs text-muted mt-1">Kosongkan bila hanya ingin menjalankan Mode Demo Lokal di browser.</p>
-          </div>
-
-          <div>
-            <label for="gas-apikey-input" class="block text-xs font-bold text-ink mb-1">API Key (Opsional)</label>
-            <input
-              id="gas-apikey-input"
-              type="password"
-              v-model="gasApiKeyInput"
-              placeholder="Kosongkan bila tidak disetel di Apps Script"
-              class="w-full text-xs font-mono tabular-nums px-3 py-2 min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink placeholder:text-muted/90 transition-colors focus:border-brand focus:ring-1 focus:ring-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            />
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              @click="testGasConnection"
-              :disabled="connectionTestLoading"
-              class="min-h-[44px] min-w-[44px] rounded-md px-3.5 py-2 text-xs font-bold text-ink bg-paper hover:bg-tint border border-ctrlborder inline-flex items-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            >
-              <i class="ph ph-plugs-connected text-sm" aria-hidden="true"></i>
-              <span>{{ connectionTestLoading ? 'Menguji...' : 'Uji Ping Koneksi' }}</span>
-            </button>
-            <button
-              type="button"
-              @click="initGoogleSheetsDb"
-              :disabled="initDbLoading"
-              class="min-h-[44px] min-w-[44px] rounded-md px-3.5 py-2 text-xs font-bold text-brand-deep bg-brand-soft hover:bg-tint border border-brand inline-flex items-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            >
-              <i class="ph ph-database text-sm" aria-hidden="true"></i>
-              <span>{{ initDbLoading ? 'Memverifikasi...' : 'Verifikasi / Seed Tabel' }}</span>
-            </button>
-          </div>
-
-          <div class="pt-4 flex flex-wrap justify-between items-center border-t border-hairline gap-2">
-            <button
-              type="button"
-              @click="gasEndpointInput = ''; gasApiKeyInput = ''; saveGasConfig();"
-              class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs text-rosemark-ink hover:underline font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            >
-              Reset ke Demo Lokal
-            </button>
-            <div class="flex gap-2">
-              <button
-                type="button"
-                @click="closeConfigModal"
-                class="min-h-[44px] min-w-[44px] rounded-md px-4 py-2 text-xs font-bold text-ink bg-paper hover:bg-tint border border-ctrlborder transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                @click="saveGasConfig"
-                class="min-h-[44px] min-w-[44px] rounded-md px-5 py-2 text-xs font-bold bg-brand hover:bg-brand-deep text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              >
-                Simpan Konfigurasi
-              </button>
-            </div>
           </div>
         </div>
       </div>

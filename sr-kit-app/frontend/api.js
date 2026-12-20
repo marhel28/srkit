@@ -207,7 +207,7 @@ const api = {
       }
       return {
         success: false,
-        message: (res && (res.message || res.error)) || 'Gagal menghubungi server Google Apps Script. Periksa koneksi internet.'
+        message: (res && (res.message || res.error)) || 'Tidak dapat terhubung ke layanan portal. Periksa koneksi internet Anda.'
       };
     }
 
@@ -268,7 +268,7 @@ const api = {
       if (res && res.success && Array.isArray(res.data)) {
         return res.data;
       }
-      throw new Error((res && res.error) || 'Gagal mengambil daftar pasien dari Google Sheets.');
+      throw new Error((res && res.error) || 'Gagal memuat daftar pasien. Silakan coba lagi.');
     }
 
     const list = safeJsonParse(localStorage.getItem(STORAGE_KEYS.PATIENTS), DEFAULT_PATIENTS);
@@ -463,14 +463,14 @@ const api = {
         return {
           success: true,
           message: data.meta && data.meta.spreadsheetName
-            ? `Terhubung ke "${data.meta.spreadsheetName}" (${(data.meta.sheets || []).length} tabel)`
-            : (data.message || 'Terhubung ke Google Sheets!'),
+            ? 'Layanan data aktif dan siap digunakan.'
+            : (data.message || 'Layanan data terhubung.'),
           meta: data.meta || null
         };
       }
-      return { success: false, message: (data && data.error) || 'Respon tidak valid dari Apps Script.' };
+      return { success: false, message: (data && data.error) || 'Respons layanan data tidak valid.' };
     } catch (e) {
-      return { success: false, message: 'Gagal terhubung ke URL tersebut. Pastikan Deploy Web App Who has access = Anyone.' };
+      return { success: false, message: 'Gagal terhubung ke layanan data. Periksa koneksi internet Anda.' };
     }
   },
 
@@ -488,7 +488,7 @@ const api = {
       });
       return await res.json();
     } catch (e) {
-      return { success: false, message: 'Gagal memanggil inisialisasi database Apps Script.' };
+      return { success: false, message: 'Gagal memverifikasi layanan basis data.' };
     }
   },
 
@@ -508,7 +508,7 @@ const api = {
       if (res && res.success && Array.isArray(res.data)) {
         return res.data;
       }
-      throw new Error((res && (res.error || res.message)) || 'Gagal mengambil daftar akun medis. Pastikan Apps Script sudah di-deploy versi terbaru.');
+      throw new Error((res && (res.error || res.message)) || 'Gagal memuat daftar akun tenaga medis. Silakan coba lagi atau hubungi administrator.');
     }
     const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
     const base = stored.length ? stored : DEMO_USERS.filter(u => !isPatientRoleStr(u.role));

@@ -10,10 +10,8 @@
               <h1 class="text-base sm:text-lg font-bold text-white leading-tight truncate tracking-tight">
                 {{ isPatientRole ? 'Portal Pasien SR Kit' : 'SR Kit Klinis' }}
               </h1>
-              <p class="text-xs text-white/75 truncate flex items-center gap-1.5">
-                <span :class="['inline-block w-1.5 h-1.5 rounded-full shrink-0', isLiveApi ? 'bg-emerald-300' : 'bg-amber-300']"></span>
-                <span>{{ isLiveApi ? 'Google Sheets Live' : 'Mode Demo Lokal' }}</span>
-                <span class="hidden sm:inline"> · {{ isPatientRole ? 'Pantau Latihan Pribadi' : 'Evaluasi & QR Pasien' }}</span>
+              <p class="text-xs text-white/75 truncate">
+                {{ isPatientRole ? 'Pemantauan Latihan Pribadi' : 'Konsol Evaluasi Pasien' }}
               </p>
             </div>
           </div>
@@ -29,18 +27,6 @@
             >
               <i class="ph ph-users-three text-base" aria-hidden="true"></i>
               <span class="hidden md:inline">Akun Medis</span>
-            </button>
-
-            <button
-              v-if="!isPatientRole"
-              type="button"
-              @click="openConfigModal"
-              title="Pengaturan API Endpoint"
-              aria-label="Pengaturan API Endpoint"
-              class="min-h-[44px] min-w-[44px] rounded-md px-2.5 text-white hover:bg-white/10 border border-white/30 flex items-center gap-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <i class="ph ph-gear-six text-base" aria-hidden="true"></i>
-              <span class="hidden md:inline">API</span>
             </button>
 
             <div class="flex items-center gap-2.5 pl-2 border-l border-white/25">

@@ -4,16 +4,19 @@ const { createApp, ref, reactive, computed, onMounted, onUnmounted, nextTick } =
 
 // Single source for chart ink. Must stay in sync with style.css and tailwind.config.
 const CHART_COLORS = {
-  bar: '#CBD5E1',
-  barHover: '#94A3B8',
-  barBorder: '#64748B',
+  bar: 'rgba(100, 116, 139, 0.24)',
+  barHover: 'rgba(71, 85, 105, 0.44)',
+  barBorder: 'rgba(71, 85, 105, 0.45)',
   rom: '#0B3B60',
-  romFill: 'rgba(11, 59, 96, 0.08)',
+  romDone: '#0D6E4F',
+  romFillTop: 'rgba(11, 59, 96, 0.16)',
+  romFillBottom: 'rgba(11, 59, 96, 0.00)',
   point: '#FFFFFF',
   target: '#9A3412',
+  targetBg: '#FFF7ED',
   ink: '#0F172A',
   muted: '#475569',
-  grid: '#E2E8F0'
+  grid: 'rgba(148, 163, 184, 0.26)'
 };
 
 const getTodayWibIso = () => {
@@ -218,12 +221,15 @@ const app = createApp({
     }
 
     let chartInstance = null;
+    let activeChartCanvasId = '';
+    let chartResizeTimer = null;
 
     function destroyChart() {
       if (chartInstance) {
         chartInstance.destroy();
         chartInstance = null;
       }
+      activeChartCanvasId = '';
     }
 
     function getDisplayedChartLogs() {
@@ -233,15 +239,31 @@ const app = createApp({
       return all.slice(-7);
     }
 
+    const chartSummary = computed(() => {
+      const logs = getDisplayedChartLogs();
+      if (!logs.length) {
+        return { hasData: false, count: 0, latest: 0, peak: 0, delta: null, deltaText: '' };
+      }
+      const roms = logs.map(l => Number(l.romPercentage) || 0);
+      const latest = roms[roms.length - 1];
+      const first = roms[0];
+      const peak = Math.max(...roms);
+      const delta = logs.length > 1 ? latest - first : null;
+      const deltaText = delta === null ? '' : (delta > 0 ? `+${delta}%` : `${delta}%`);
+      return { hasData: true, count: logs.length, latest, peak, delta, deltaText };
+    });
+
     function renderExerciseChart(canvasId = 'exerciseChartCanvas') {
       const canvas = document.getElementById(canvasId);
       if (!canvas) return;
 
       destroyChart();
+      activeChartCanvasId = canvasId;
 
       const isNarrow = window.innerWidth < 560;
       const displayLogs = getDisplayedChartLogs();
       const targetRom = Number(selectedPatient.value?.targetRom) || 85;
+      const hasData = displayLogs.length > 0;
 
       const dateCounts = {};
       displayLogs.forEach(l => {
@@ -265,13 +287,98 @@ const app = createApp({
 
       const durationData = displayLogs.map(l => Number(l.durationMinutes) || 0);
       const romData = displayLogs.map(l => Number(l.romPercentage) || 0);
-      const targetSeries = displayLogs.map(() => targetRom);
       const maxDuration = Math.max(...durationData, 5);
-      const durationAxisMax = maxDuration <= 10 ? 10 : Math.ceil((maxDuration * 1.4) / 5) * 5;
-      const durationStep = durationAxisMax <= 10 ? 2 : durationAxisMax <= 30 ? 5 : 10;
+      const durationAxisMax = maxDuration <= 10 ? 10 : Math.ceil((maxDuration * 1.45) / 5) * 5;
+      const durationStep = durationAxisMax <= 10 ? 5 : durationAxisMax <= 30 ? 10 : 15;
+      const showPointLabels = hasData && displayLogs.length <= (isNarrow ? 6 : 10);
 
       const ctx = canvas.getContext('2d');
+      const fillHeight = isNarrow ? 230 : 280;
+      const romGradient = ctx.createLinearGradient(0, 0, 0, fillHeight);
+      romGradient.addColorStop(0, CHART_COLORS.romFillTop);
+      romGradient.addColorStop(1, CHART_COLORS.romFillBottom);
+
+      const srKitChartOverlay = {
+        id: 'srKitChartOverlay',
+        afterDatasetsDraw(chart) {
+          const { ctx: c, chartArea, scales } = chart;
+          if (!chartArea || !scales.yRom) return;
+
+          // Edge-to-edge dashed target reference line + compact right-aligned label pill
+          const targetY = scales.yRom.getPixelForValue(targetRom);
+          if (targetY >= chartArea.top - 4 && targetY <= chartArea.bottom + 4) {
+            c.save();
+            c.beginPath();
+            c.setLineDash([6, 4]);
+            c.lineWidth = 1.5;
+            c.strokeStyle = CHART_COLORS.target;
+            c.moveTo(chartArea.left, targetY);
+            c.lineTo(chartArea.right, targetY);
+            c.stroke();
+            c.setLineDash([]);
+
+            const pillText = isNarrow ? `${targetRom}%` : `Target ${targetRom}%`;
+            c.font = `600 ${isNarrow ? 9.5 : 10.5}px "IBM Plex Sans", sans-serif`;
+            const tw = c.measureText(pillText).width;
+            const px = 5;
+            const ph = 16;
+            const bx = chartArea.right - tw - px * 2 - 4;
+            const by = Math.max(chartArea.top + 2, targetY - ph - 4);
+            c.fillStyle = CHART_COLORS.targetBg;
+            c.strokeStyle = 'rgba(154, 52, 18, 0.35)';
+            c.lineWidth = 1;
+            c.beginPath();
+            if (typeof c.roundRect === 'function') {
+              c.roundRect(bx, by, tw + px * 2, ph, 4);
+            } else {
+              c.rect(bx, by, tw + px * 2, ph);
+            }
+            c.fill();
+            c.stroke();
+            c.fillStyle = CHART_COLORS.target;
+            c.textAlign = 'left';
+            c.textBaseline = 'middle';
+            c.fillText(pillText, bx + px, by + ph / 2 + 0.5);
+            c.restore();
+          }
+
+          // Inline ROM% value labels above points so mobile users need zero hovering
+          if (!showPointLabels) return;
+          const romMeta = chart.getDatasetMeta(1);
+          if (!romMeta || !romMeta.data) return;
+          c.save();
+          c.font = `700 ${isNarrow ? 10 : 11}px "IBM Plex Sans", sans-serif`;
+          c.textAlign = 'center';
+          c.textBaseline = 'bottom';
+          romMeta.data.forEach((pt, idx) => {
+            const val = romData[idx];
+            if (val === undefined || val === null) return;
+            const nearTarget = Math.abs(val - targetRom) <= 7 && val <= targetRom;
+            const ly = nearTarget ? pt.y + 18 : Math.max(chartArea.top + 13, pt.y - 9);
+            if (nearTarget) c.textBaseline = 'top';
+            else c.textBaseline = 'bottom';
+            const label = `${val}%`;
+            // Crisp white halo keeps value legible over gradient/grid lines
+            c.lineWidth = 3;
+            c.strokeStyle = '#FFFFFF';
+            c.strokeText(label, pt.x, ly);
+            c.fillStyle = val >= targetRom ? CHART_COLORS.romDone : CHART_COLORS.rom;
+            c.fillText(label, pt.x, ly);
+          });
+          c.restore();
+        }
+      };
+
+      const pointBgColors = romData.map((val, idx) => {
+        if (idx === romData.length - 1) {
+          return val >= targetRom ? CHART_COLORS.romDone : CHART_COLORS.rom;
+        }
+        return CHART_COLORS.point;
+      });
+      const pointBorderColors = romData.map(val => (val >= targetRom ? CHART_COLORS.romDone : CHART_COLORS.rom));
+
       chartInstance = new Chart(ctx, {
+        plugins: [srKitChartOverlay],
         data: {
           labels: labels.length ? labels : ['Belum ada sesi'],
           datasets: [
@@ -283,41 +390,30 @@ const app = createApp({
               hoverBackgroundColor: CHART_COLORS.barHover,
               borderColor: CHART_COLORS.barBorder,
               borderWidth: 1,
-              borderRadius: 4,
-              barThickness: isNarrow ? 16 : 24,
+              borderRadius: { topLeft: 4, topRight: 4 },
+              borderSkipped: 'bottom',
+              maxBarThickness: isNarrow ? 22 : 34,
+              categoryPercentage: isNarrow ? 0.68 : 0.56,
+              barPercentage: 0.78,
               yAxisID: 'yDuration',
-              order: 3
+              order: 2
             },
             {
               type: 'line',
               label: isNarrow ? 'ROM %' : 'Capaian ROM (%)',
               data: romData.length ? romData : [0],
               borderColor: CHART_COLORS.rom,
-              backgroundColor: CHART_COLORS.romFill,
-              borderWidth: 2.5,
-              pointBackgroundColor: CHART_COLORS.point,
-              pointBorderColor: CHART_COLORS.rom,
-              pointBorderWidth: 2,
-              pointRadius: isNarrow ? 4 : 5,
+              backgroundColor: romGradient,
+              borderWidth: isNarrow ? 2.25 : 2.5,
+              pointBackgroundColor: pointBgColors,
+              pointBorderColor: pointBorderColors,
+              pointBorderWidth: 2.25,
+              pointRadius: isNarrow ? 4.5 : 5.5,
               pointHoverRadius: 7,
-              tension: 0.25,
+              tension: 0.32,
               fill: true,
               yAxisID: 'yRom',
               order: 1
-            },
-            {
-              type: 'line',
-              label: isNarrow ? `Target ${targetRom}%` : `Target (${targetRom}%)`,
-              data: targetSeries.length ? targetSeries : [targetRom],
-              borderColor: CHART_COLORS.target,
-              borderWidth: 1.75,
-              borderDash: [5, 4],
-              pointRadius: 0,
-              pointHoverRadius: 0,
-              pointStyle: 'line',
-              fill: false,
-              yAxisID: 'yRom',
-              order: 2
             }
           ]
         },
@@ -326,8 +422,7 @@ const app = createApp({
           responsive: true,
           maintainAspectRatio: false,
           layout: {
-            // Extra top margin keeps 100% points and Y ticks clear of legend on 390px screens
-            padding: { top: isNarrow ? 18 : 10, bottom: 4, left: 2, right: 2 }
+            padding: { top: isNarrow ? 14 : 16, bottom: 2, left: 0, right: isNarrow ? 2 : 6 }
           },
           interaction: {
             mode: 'index',
@@ -335,26 +430,16 @@ const app = createApp({
           },
           plugins: {
             legend: {
-              position: 'top',
-              align: isNarrow ? 'start' : 'center',
-              labels: {
-                usePointStyle: true,
-                boxWidth: isNarrow ? 12 : 14,
-                padding: isNarrow ? 14 : 18,
-                color: CHART_COLORS.ink,
-                font: {
-                  family: "'IBM Plex Sans', sans-serif",
-                  size: isNarrow ? 10.5 : 12,
-                  weight: '600'
-                }
-              }
+              display: false
             },
             tooltip: {
               backgroundColor: CHART_COLORS.ink,
               titleFont: { family: "'IBM Plex Sans', sans-serif", size: 12, weight: '600' },
-              bodyFont: { family: "'IBM Plex Sans', sans-serif", size: 11 },
+              bodyFont: { family: "'IBM Plex Sans', sans-serif", size: 11.5 },
               padding: 12,
               cornerRadius: 8,
+              displayColors: true,
+              boxPadding: 5,
               callbacks: {
                 title(items) {
                   const idx = items[0]?.dataIndex ?? 0;
@@ -362,39 +447,44 @@ const app = createApp({
                   if (!log) return items[0]?.label || '';
                   const t = formatLocalTime(log.createdAt);
                   const datePart = formatFullDate(log.date);
-                  return t ? `${datePart} (${t}) · ${log.session}` : `${datePart} · ${log.session}`;
+                  return t ? `${datePart} · ${t} WIB (${log.session})` : `${datePart} (${log.session})`;
                 },
                 label(context) {
                   if (context.dataset.yAxisID === 'yDuration') {
-                    return ` Durasi: ${context.parsed.y} Menit`;
+                    return ` Durasi: ${context.parsed.y} menit`;
                   }
-                  if (context.dataset.label.startsWith('Target')) {
-                    return ` Target ROM: ${context.parsed.y}%`;
-                  }
-                  return ` Capaian ROM: ${context.parsed.y}%`;
+                  const gap = context.parsed.y - targetRom;
+                  const gapNote = gap >= 0 ? ` (tercapai +${gap}%)` : ` (kurang ${Math.abs(gap)}% dari target)`;
+                  return ` ROM: ${context.parsed.y}%${gapNote}`;
                 }
               }
             }
           },
           scales: {
             x: {
+              offset: true,
               grid: { display: false },
+              border: { color: CHART_COLORS.grid },
               ticks: {
                 color: CHART_COLORS.muted,
                 maxRotation: 0,
                 autoSkip: isNarrow || displayLogs.length > 10,
-                maxTicksLimit: isNarrow ? 5 : 10,
+                maxTicksLimit: isNarrow ? 4 : 10,
+                padding: 6,
                 font: {
                   family: "'IBM Plex Sans', sans-serif",
-                  size: isNarrow ? 10 : 11
+                  size: isNarrow ? 10 : 11,
+                  weight: '500'
                 }
               }
             },
             yDuration: {
               type: 'linear',
               position: 'left',
+              beginAtZero: true,
+              border: { display: false },
               title: {
-                display: true,
+                display: !isNarrow,
                 text: 'Menit',
                 color: CHART_COLORS.muted,
                 font: { weight: '600', size: 11 }
@@ -403,17 +493,26 @@ const app = createApp({
               max: durationAxisMax,
               ticks: {
                 color: CHART_COLORS.muted,
-                stepSize: durationStep
+                stepSize: durationStep,
+                maxTicksLimit: isNarrow ? 3 : 5,
+                padding: isNarrow ? 4 : 6,
+                font: { size: isNarrow ? 10 : 11 },
+                callback(val) {
+                  return isNarrow ? `${val}m` : val;
+                }
               },
               grid: {
-                color: CHART_COLORS.grid
+                color: CHART_COLORS.grid,
+                tickLength: 0
               }
             },
             yRom: {
               type: 'linear',
               position: 'right',
+              beginAtZero: true,
+              border: { display: false },
               title: {
-                display: true,
+                display: !isNarrow,
                 text: 'ROM %',
                 color: CHART_COLORS.rom,
                 font: { weight: '600', size: 11 }
@@ -422,18 +521,31 @@ const app = createApp({
               max: 110,
               ticks: {
                 color: CHART_COLORS.rom,
-                stepSize: 20,
+                stepSize: isNarrow ? 25 : 20,
+                padding: isNarrow ? 4 : 6,
+                font: { size: isNarrow ? 10 : 11, weight: '600' },
                 callback(val) {
                   return val <= 100 ? val + '%' : '';
                 }
               },
               grid: {
-                drawOnChartArea: false
+                drawOnChartArea: false,
+                tickLength: 0
               }
             }
           }
         }
       });
+    }
+
+    function handleChartResize() {
+      if (!activeChartCanvasId) return;
+      clearTimeout(chartResizeTimer);
+      chartResizeTimer = setTimeout(() => {
+        if (activeChartCanvasId && document.getElementById(activeChartCanvasId)) {
+          renderExerciseChart(activeChartCanvasId);
+        }
+      }, 150);
     }
 
     function setChartRange(range) {
@@ -1437,6 +1549,7 @@ const app = createApp({
 
     onMounted(async () => {
       window.addEventListener('keydown', handleGlobalKeydown);
+      window.addEventListener('resize', handleChartResize);
 
       const urlParams = new URLSearchParams(window.location.search);
       const qrParam = (urlParams.get('p') || urlParams.get('patient') || '').trim();
@@ -1455,6 +1568,8 @@ const app = createApp({
 
     onUnmounted(() => {
       window.removeEventListener('keydown', handleGlobalKeydown);
+      window.removeEventListener('resize', handleChartResize);
+      clearTimeout(chartResizeTimer);
       clearRefreshTimer();
       destroyChart();
     });
@@ -1520,6 +1635,7 @@ const app = createApp({
       countBerat,
       filteredPatients,
       averageRom,
+      chartSummary,
       totalMinutesTrained,
       targetGapText,
       latestHardwareSession,

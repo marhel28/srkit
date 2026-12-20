@@ -232,20 +232,20 @@
           </template>
 
           <template v-else-if="modalActiveTab === 'history'">
-            <div class="bg-paper border border-hairline rounded-lg p-5">
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="bg-paper border border-hairline rounded-lg p-4 sm:p-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
                 <div>
                   <h3 class="text-sm font-bold text-ink">Tren Capaian ROM vs Target {{ selectedPatient?.targetRom || 85 }}%</h3>
-                  <p class="text-xs text-muted">Garis biru navy menunjukkan ROM (%), batang abu-biru menunjukkan durasi (menit), garis putus-putus target dokter.</p>
+                  <p class="text-xs text-muted">Perkembangan rentang gerak (%) dan durasi aktif tiap sesi latihan.</p>
                 </div>
-                <div class="inline-flex flex-wrap rounded-md border border-ctrlborder p-0.5 bg-tint max-w-full" role="group" aria-label="Rentang grafik modal">
+                <div class="grid grid-cols-3 sm:inline-flex rounded-md border border-ctrlborder p-0.5 bg-tint w-full sm:w-auto" role="group" aria-label="Rentang grafik modal">
                   <button
                     v-for="opt in [{k: '7', l: '7 Terbaru'}, {k: '14', l: '14 Sesi'}, {k: 'all', l: 'Semua'}]"
                     :key="'m-' + opt.k"
                     type="button"
                     @click="setChartRange(opt.k)"
                     :class="[
-                      'min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                      'min-h-[44px] sm:min-h-[38px] rounded px-2.5 sm:px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand whitespace-nowrap',
                       chartRange === opt.k ? 'bg-brand text-white' : 'text-ink hover:bg-paper'
                     ]"
                   >
@@ -253,7 +253,40 @@
                   </button>
                 </div>
               </div>
-              <div class="relative w-full h-[290px] sm:h-[330px]">
+
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-md bg-canvas border border-hairline mb-3 text-xs">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-ink font-medium">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-brand shrink-0"></span>
+                    <span>ROM (%)</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-4 border-t-2 border-dashed border-ambermark shrink-0"></span>
+                    <span>Target {{ selectedPatient?.targetRom || 85 }}%</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-sm bg-slate-400/50 border border-slate-500/60 shrink-0"></span>
+                    <span>Durasi (mnt)</span>
+                  </span>
+                </div>
+                <div v-if="chartSummary.hasData" class="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums text-muted">
+                  <span>Terbaru <strong class="text-ink">{{ chartSummary.latest }}%</strong></span>
+                  <span>Tertinggi <strong class="text-ink">{{ chartSummary.peak }}%</strong></span>
+                  <span
+                    v-if="chartSummary.delta !== null"
+                    :class="[
+                      'font-semibold px-1.5 py-0.5 rounded',
+                      chartSummary.delta > 0 ? 'bg-emeraldmark-soft text-emeraldmark' :
+                      chartSummary.delta < 0 ? 'bg-rosemark-soft text-rosemark' :
+                      'bg-tint text-muted'
+                    ]"
+                  >
+                    Tren {{ chartSummary.deltaText }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="relative w-full h-[250px] sm:h-[310px]">
                 <canvas id="exerciseChartCanvas"></canvas>
               </div>
             </div>

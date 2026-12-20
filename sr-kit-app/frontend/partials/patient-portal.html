@@ -16,11 +16,11 @@
                   </span>
                 </div>
                 <p class="text-sm text-muted mt-1 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2.5 gap-y-1">
-                  <span class="inline-flex items-center gap-1.5"><i class="ph ph-user text-muted shrink-0" aria-hidden="true"></i>{{ selectedPatient?.age }} thn ({{ selectedPatient?.gender }})</span>
+                  <span class="inline-flex items-center gap-1.5"><i class="ph ph-user text-muted shrink-0" aria-hidden="true"></i><span>{{ selectedPatient?.age }} thn ({{ selectedPatient?.gender }})</span></span>
                   <span class="hidden sm:inline" aria-hidden="true">·</span>
-                  <span class="inline-flex items-center gap-1.5"><i class="ph ph-sliders-horizontal text-brand shrink-0" aria-hidden="true"></i>Profil Paten: <strong class="text-ink font-semibold">{{ activeStrokeProfileInfo.label }}</strong> ({{ activeStrokeProfileInfo.fromHardware ? 'Data Alat' : 'Default Pasien' }})</span>
+                  <span class="inline-flex items-start sm:items-center gap-1.5"><i class="ph ph-sliders-horizontal text-brand shrink-0 mt-0.5 sm:mt-0" aria-hidden="true"></i><span>Profil Paten: <strong class="text-ink font-semibold">{{ activeStrokeProfileInfo.label }}</strong> ({{ activeStrokeProfileInfo.fromHardware ? 'Data Alat' : 'Default Pasien' }})</span></span>
                   <span class="hidden sm:inline" aria-hidden="true">·</span>
-                  <span class="inline-flex items-center gap-1.5"><i class="ph ph-stethoscope text-muted shrink-0" aria-hidden="true"></i>DPJP: {{ selectedPatient?.doctorInCharge }}</span>
+                  <span class="inline-flex items-center gap-1.5"><i class="ph ph-stethoscope text-muted shrink-0" aria-hidden="true"></i><span>DPJP: {{ selectedPatient?.doctorInCharge }}</span></span>
                 </p>
               </div>
             </div>
@@ -325,8 +325,8 @@
 
         </section>
 
-        <section class="bg-paper border border-hairline rounded-lg p-5 sm:p-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <section class="bg-paper border border-hairline rounded-lg p-4 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <div class="flex items-start gap-2.5">
               <div class="w-8 h-8 rounded-md bg-brand-soft flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
                 <i class="ph-duotone ph-chart-line-up text-brand text-lg"></i>
@@ -336,18 +336,18 @@
                   Tren Capaian ROM vs Target {{ selectedPatient?.targetRom || 85 }}%
                 </h3>
                 <p class="text-xs text-muted mt-0.5">
-                  Garis biru navy menunjukkan ROM (%), batang abu-biru menunjukkan durasi (menit), garis oranye putus-putus menunjukkan target dokter.
+                  Perkembangan rentang gerak (%) dan durasi aktif tiap sesi latihan.
                 </p>
               </div>
             </div>
-            <div class="inline-flex flex-wrap rounded-md border border-ctrlborder p-0.5 bg-tint max-w-full self-start sm:self-auto" role="group" aria-label="Pilih rentang grafik sesi">
+            <div class="grid grid-cols-3 sm:inline-flex rounded-md border border-ctrlborder p-0.5 bg-tint w-full sm:w-auto" role="group" aria-label="Pilih rentang grafik sesi">
               <button
                 v-for="opt in [{k: '7', l: '7 Terbaru'}, {k: '14', l: '14 Terbaru'}, {k: 'all', l: 'Semua'}]"
                 :key="opt.k"
                 type="button"
                 @click="setChartRange(opt.k)"
                 :class="[
-                  'min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                  'min-h-[44px] sm:min-h-[40px] rounded px-2.5 sm:px-3 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand whitespace-nowrap',
                   chartRange === opt.k ? 'bg-brand text-white' : 'text-ink hover:bg-paper'
                 ]"
               >
@@ -355,7 +355,40 @@
               </button>
             </div>
           </div>
-          <div class="relative w-full h-[290px] sm:h-[330px]">
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 rounded-md bg-canvas border border-hairline mb-3 text-xs">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-ink font-medium">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-brand shrink-0"></span>
+                <span>ROM (%)</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-4 border-t-2 border-dashed border-ambermark shrink-0"></span>
+                <span>Target {{ selectedPatient?.targetRom || 85 }}%</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-slate-400/50 border border-slate-500/60 shrink-0"></span>
+                <span>Durasi (mnt)</span>
+              </span>
+            </div>
+            <div v-if="chartSummary.hasData" class="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums text-muted">
+              <span>Terbaru <strong class="text-ink">{{ chartSummary.latest }}%</strong></span>
+              <span>Tertinggi <strong class="text-ink">{{ chartSummary.peak }}%</strong></span>
+              <span
+                v-if="chartSummary.delta !== null"
+                :class="[
+                  'font-semibold px-1.5 py-0.5 rounded',
+                  chartSummary.delta > 0 ? 'bg-emeraldmark-soft text-emeraldmark' :
+                  chartSummary.delta < 0 ? 'bg-rosemark-soft text-rosemark' :
+                  'bg-tint text-muted'
+                ]"
+              >
+                Tren {{ chartSummary.deltaText }}
+              </span>
+            </div>
+          </div>
+
+          <div class="relative w-full h-[250px] sm:h-[310px]">
             <canvas id="patientPortalChartCanvas"></canvas>
           </div>
         </section>

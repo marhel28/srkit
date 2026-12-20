@@ -458,6 +458,11 @@ const api = {
   parseHardwareMetrics(log) {
     if (!log) return { isHardware: false };
     const notes = String(log.notes || '');
+    const profileMatch = notes.match(/Profil:(Berat|Sedang|Ringan)/i);
+    const rawProfile = String(log.strokeProfile || (profileMatch ? profileMatch[1] : '') || '').trim();
+    const strokeProfile = rawProfile
+      ? (rawProfile.charAt(0).toUpperCase() + rawProfile.slice(1).toLowerCase())
+      : '';
     const hasStructured =
       log.fleksiReps !== '' && log.fleksiReps !== undefined && log.fleksiReps !== null;
 
@@ -473,6 +478,7 @@ const api = {
         aduksiReps: Number(log.aduksiReps) || 0,
         rotasiReps: Number(log.rotasiReps) || 0,
         watchBattery: log.watchBattery !== '' && log.watchBattery !== undefined ? Number(log.watchBattery) : null,
+        strokeProfile,
         source: log.source || 'SR-KIT Station'
       };
     }
@@ -493,6 +499,7 @@ const api = {
         aduksiReps: grab(/Aduksi:(\d+)/),
         rotasiReps: grab(/Rotasi:(\d+)/),
         watchBattery: batMatch ? Number(batMatch[1]) : null,
+        strokeProfile,
         source: log.source || 'SR-KIT Station'
       };
     }

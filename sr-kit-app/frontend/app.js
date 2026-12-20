@@ -561,6 +561,7 @@ const app = createApp({
       let peakRomDeg = 0;
       let romSum = 0;
       let lastBattery = null;
+      let lastStrokeProfile = '';
       let totalDurationMin = 0;
 
       for (let i = 0; i < dailyLogs.value.length; i++) {
@@ -579,6 +580,9 @@ const app = createApp({
         totalDurationMin += Number(log.durationMinutes) || 0;
         if (hw.watchBattery !== null && hw.watchBattery !== undefined) {
           lastBattery = hw.watchBattery;
+        }
+        if (hw.strokeProfile) {
+          lastStrokeProfile = hw.strokeProfile;
         }
       }
 
@@ -629,10 +633,44 @@ const app = createApp({
         avgRomPct: sessionCount > 0 ? Math.round(romSum / sessionCount) : 0,
         totalDurationMin,
         lastBattery,
+        lastStrokeProfile,
         compliancePct,
         fulfilled,
         statusBadgeText,
         axes
+      };
+    });
+
+    const STROKE_PROFILE_SPECS = {
+      Berat: {
+        label: 'Stroke Berat',
+        shortSpec: 'Fleksi ≥20° · Ekstensi ≥12° · Abduksi ≥20° · Rotasi ≥25°',
+        badgeClass: 'bg-rosemark-soft text-rosemark-ink border-rosemark'
+      },
+      Sedang: {
+        label: 'Stroke Sedang',
+        shortSpec: 'Fleksi ≥35° · Ekstensi ≥18° · Abduksi ≥35° · Rotasi ≥40°',
+        badgeClass: 'bg-ambermark-soft text-ambermark-ink border-ambermark'
+      },
+      Ringan: {
+        label: 'Stroke Ringan',
+        shortSpec: 'Fleksi ≥55° · Ekstensi ≥28° · Abduksi ≥50° · Rotasi ≥55°',
+        badgeClass: 'bg-emeraldmark-soft text-emeraldmark-ink border-emeraldmark'
+      }
+    };
+
+    const activeStrokeProfileInfo = computed(() => {
+      const fromDay = dailyTargetSummary.value.lastStrokeProfile;
+      const fromLatest = latestHardwareSession.value?.hw?.strokeProfile || '';
+      const fromPatient = String(selectedPatient.value?.strokeCategory || '').trim();
+      const chosen = fromDay || fromLatest || (STROKE_PROFILE_SPECS[fromPatient] ? fromPatient : 'Sedang');
+      const spec = STROKE_PROFILE_SPECS[chosen] || STROKE_PROFILE_SPECS.Sedang;
+      return {
+        name: chosen,
+        label: spec.label,
+        shortSpec: spec.shortSpec,
+        badgeClass: spec.badgeClass,
+        fromHardware: Boolean(fromDay || fromLatest)
       };
     });
 
@@ -699,11 +737,13 @@ const app = createApp({
           `R:${hw.rotasiReps}`
         ].join('  ');
         const bat = hw.watchBattery !== null ? `Baterai ${hw.watchBattery}%` : '';
+        const profileText = hw.strokeProfile ? `Profil ${hw.strokeProfile}` : '';
         return {
           isHardware: true,
           axesText: parts,
           peakText: `Puncak ${hw.peakRomDeg || 0}°`,
           complianceText: `Patuh ${hw.complianceScore}%`,
+          profileText,
           batteryText: bat
         };
       }
@@ -1253,6 +1293,7 @@ const app = createApp({
       targetGapText,
       latestHardwareSession,
       dailyTargetSummary,
+      activeStrokeProfileInfo,
       selectedDailyDate,
       todayWibIso,
       isViewingTodayDaily,

@@ -1,18 +1,23 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg-canvas: #f3f6fa;
+  --bg-canvas: #f4f6f9;
   --bg-paper: #ffffff;
-  --bg-tint: #e6eef7;
-  --ink-primary: #0e1a26;
-  --ink-muted: #45566b;
-  --brand: #0f4c81;
-  --brand-deep: #0a3a63;
-  --brand-soft: #e3edf7;
-  --accent-amber: #b45309;
-  --sem-rose: #be123c;
-  --border-control: #5f7488;
-  --border-hairline: #d3dee9;
+  --bg-tint: #f1f5f9;
+  --ink-primary: #0f172a;
+  --ink-muted: #475569;
+  --brand: #0b3b60;
+  --brand-deep: #082d49;
+  --brand-soft: #ebf1f6;
+  --accent-blue: #1d5b8c;
+  --sem-emerald: #0d6e4f;
+  --sem-emerald-soft: #ecfdf5;
+  --sem-amber: #9a3412;
+  --sem-amber-soft: #fff7ed;
+  --sem-rose: #9f1239;
+  --sem-rose-soft: #fff1f2;
+  --border-control: #64748b;
+  --border-hairline: #d8e0e9;
 }
 
 [v-cloak] {
@@ -24,15 +29,16 @@ html {
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Focus outline stays crisp across keyboard Tab flow (WCAG 1.4.11 >= 3:1) */
+/* Crisp WCAG 1.4.11 focus rings for keyboard-only navigation */
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
@@ -44,39 +50,37 @@ body {
   outline-offset: 2px;
 }
 
-.font-mono-num {
+/* Reserved strictly for IDs and document codes, not ordinary numbers */
+.font-code {
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-.tabular-nums {
+.font-num {
   font-variant-numeric: tabular-nums;
 }
 
 .fluid-h1 {
-  font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.75rem);
+  font-size: clamp(1.25rem, 1.08rem + 0.7vw, 1.625rem);
   line-height: 1.2;
+  letter-spacing: -0.015em;
 }
 
 .fluid-h2 {
-  font-size: clamp(1.125rem, 1rem + 0.6vw, 1.5rem);
+  font-size: clamp(1.125rem, 1rem + 0.45vw, 1.375rem);
   line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .fluid-kpi {
-  font-size: clamp(1.625rem, 1.3rem + 1.1vw, 2.125rem);
-  line-height: 1.1;
+  font-size: clamp(1.75rem, 1.4rem + 0.9vw, 2.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
 }
 
-/* Grounded clinical sheets instead of floating frosted cards */
+/* Crisp grounded clinical surfaces (single 1px hairline, no resting drop shadow) */
 .clinical-sheet {
   background-color: var(--bg-paper);
-  border: 1px solid var(--border-hairline);
-  border-radius: 12px;
-}
-
-.clinical-sheet-tint {
-  background-color: var(--bg-tint);
   border: 1px solid var(--border-hairline);
   border-radius: 8px;
 }
@@ -87,41 +91,55 @@ body {
   border-radius: 6px;
   background-color: var(--bg-paper);
   color: var(--ink-primary);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .clinical-input::placeholder {
   color: var(--ink-muted);
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .clinical-input:focus {
   border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand);
 }
 
-.clinical-btn {
-  min-height: 44px;
-  min-width: 44px;
-  border-radius: 6px;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
+.clinical-btn,
 .clinical-chip-btn {
   min-height: 44px;
   min-width: 44px;
   border-radius: 6px;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+/* Extra-generous touch targets (>= 48px) on Patient Portal for post-stroke motor comfort */
+.patient-portal-scope .clinical-btn,
+.patient-portal-scope .clinical-chip-btn,
+.patient-portal-scope .clinical-input {
+  min-height: 48px;
 }
 
 .header-bar {
-  background-color: var(--brand-deep);
+  background-color: var(--brand);
   border-bottom: 1px solid var(--brand-deep);
 }
 
-/* Modal & toast transitions obey MOTION 1 (calm, minimal displacement) */
+.tab-underline {
+  position: relative;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.tab-underline-active {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+
+/* Minimal calm transitions (MOTION 1) */
 .modal-enter-active,
 .modal-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .modal-enter-from,
@@ -132,24 +150,24 @@ body {
 
 .toast-slide-enter-active,
 .toast-slide-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
 .toast-slide-enter-from,
 .toast-slide-leave-to {
   opacity: 0;
-  transform: translateY(-8px);
+  transform: translateY(-6px);
 }
 
 .chart-container {
   position: relative;
   width: 100%;
-  height: 295px;
+  height: 290px;
 }
 
 @media (min-width: 640px) {
   .chart-container {
-    height: 340px;
+    height: 330px;
   }
 }
 

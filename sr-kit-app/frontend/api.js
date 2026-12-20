@@ -3,6 +3,23 @@
 const TARGET_SPREADSHEET_ID = '11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o';
 const SCHEMA_VERSION = '2026-12-13-live-v3';
 
+function getTodayWibDateStr() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    const map = {};
+    parts.forEach((p) => { if (p.type !== 'literal') map[p.type] = p.value; });
+    if (map.year && map.month && map.day) return `${map.year}-${map.month}-${map.day}`;
+  } catch (e) {
+    // Fallback offset +7 jam
+  }
+  return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 const STORAGE_KEYS = {
   SCHEMA: 'srkit_schema_version',
   GAS_URL: 'srkit_gas_api_url',
@@ -187,9 +204,10 @@ const api = {
         localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(res.user));
         return { success: true, user: res.user, isLive: true };
       }
-      if (res && res.success === false) {
-        return { success: false, message: res.message || res.error || 'ID/Email atau kata sandi salah.' };
-      }
+      return {
+        success: false,
+        message: (res && (res.message || res.error)) || 'Gagal menghubungi server Google Apps Script. Periksa koneksi internet.'
+      };
     }
 
     const extraAuth = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_PASSWORDS), []);
@@ -266,6 +284,12 @@ const api = {
 
     if (this.isLiveMode()) {
       const res = await this.request('addPatient', 'POST', patientData);
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
       if (res && res.success && res.data) {
         return res.data;
       }
@@ -321,6 +345,12 @@ const api = {
 
     if (this.isLiveMode()) {
       const res = await this.request('updatePatient', 'POST', patientData);
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
       if (res && res.success && res.data) {
         return res.data;
       }
@@ -379,6 +409,12 @@ const api = {
 
     if (this.isLiveMode()) {
       const res = await this.request('addDailyLog', 'POST', logData);
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
       if (res && res.success && res.data) {
         return res.data;
       }
@@ -389,15 +425,15 @@ const api = {
     const newLog = {
       id: `LOG-${1000 + storedLogs.length + 1}`,
       patientId: logData.patientId,
-      date: logData.date || new Date().toISOString().split('T')[0],
+      date: logData.date || getTodayWibDateStr(),
       session: logData.session || 'Pagi',
       durationMinutes: Number(logData.durationMinutes) || 0,
       romPercentage: Number(logData.romPercentage) || 0,
       notes: logData.notes || '',
       recordedBy: logData.recordedBy || (user ? user.name : 'Tenaga Medis'),
       createdAt: new Date().toISOString(),
-      peakRomDeg: logData.peakRomDeg || '',
-      complianceScore: logData.complianceScore || '',
+      peakRomDeg: logData.peakRomDeg ?? '',
+      complianceScore: logData.complianceScore ?? '',
       fleksiReps: logData.fleksiReps ?? '',
       ekstensiReps: logData.ekstensiReps ?? '',
       abduksiReps: logData.abduksiReps ?? '',
@@ -477,7 +513,9 @@ const api = {
         abduksiReps: Number(log.abduksiReps) || 0,
         aduksiReps: Number(log.aduksiReps) || 0,
         rotasiReps: Number(log.rotasiReps) || 0,
-        watchBattery: log.watchBattery !== '' && log.watchBattery !== undefined ? Number(log.watchBattery) : null,
+        watchBattery: (log.watchBattery !== '' && log.watchBattery !== undefined && log.watchBattery !== null)
+          ? Number(log.watchBattery)
+          : null,
         strokeProfile,
         source: log.source || 'SR-KIT Station'
       };
@@ -489,10 +527,11 @@ const api = {
         return m ? Number(m[1]) : 0;
       };
       const batMatch = notes.match(/Bat:(\d+)/);
+      const compMatch = notes.match(/Kepatuhan:(\d+)/);
       return {
         isHardware: true,
         peakRomDeg: grab(/PeakROM:(\d+)/),
-        complianceScore: grab(/Kepatuhan:(\d+)/) || Number(log.romPercentage) || 0,
+        complianceScore: compMatch ? Number(compMatch[1]) : (Number(log.romPercentage) || 0),
         fleksiReps: grab(/Fleksi:(\d+)/),
         ekstensiReps: grab(/Ekstensi:(\d+)/),
         abduksiReps: grab(/Abduksi:(\d+)/),

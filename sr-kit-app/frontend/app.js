@@ -2,19 +2,35 @@
 
 const { createApp, ref, reactive, computed, onMounted, onUnmounted, nextTick } = Vue;
 
-// Single source for chart ink. Must stay in sync with the tokens in style.css and
-// tailwind.config in index.html; Chart.js cannot read CSS variables from a canvas.
+// Single source for chart ink. Must stay in sync with style.css and tailwind.config.
 const CHART_COLORS = {
-  bar: '#C6D6E7',
-  barHover: '#9FBBD6',
-  barBorder: '#5F7488',
-  rom: '#0F4C81',
-  romFill: 'rgba(15, 76, 129, 0.08)',
+  bar: '#CBD5E1',
+  barHover: '#94A3B8',
+  barBorder: '#64748B',
+  rom: '#0B3B60',
+  romFill: 'rgba(11, 59, 96, 0.08)',
   point: '#FFFFFF',
-  target: '#B45309',
-  ink: '#0E1A26',
-  muted: '#45566B',
-  grid: '#DCE5EF'
+  target: '#9A3412',
+  ink: '#0F172A',
+  muted: '#475569',
+  grid: '#E2E8F0'
+};
+
+const getTodayWibIso = () => {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    const map = {};
+    parts.forEach((p) => { if (p.type !== 'literal') map[p.type] = p.value; });
+    if (map.year && map.month && map.day) return `${map.year}-${map.month}-${map.day}`;
+  } catch (e) {
+    // Fallback offset +7 jam
+  }
+  return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 };
 
 
@@ -48,12 +64,14 @@ const app = createApp({
       identifier: '',
       password: ''
     });
+    const showLoginPassword = ref(false);
 
     const patients = ref([]);
     const selectedPatient = ref(null);
     const dailyLogs = ref([]);
 
     const isPatientModalOpen = ref(false);
+    const modalActiveTab = ref('summary'); // 'summary' | 'history' | 'evaluate'
     const isAddPatientModalOpen = ref(false);
     const isEditPatientModalOpen = ref(false);
     const isQrModalOpen = ref(false);
@@ -68,9 +86,9 @@ const app = createApp({
     const chartRange = ref('7');
     const visibleLogLimit = ref(10);
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayWibIso = getTodayWibIso();
     const logForm = reactive({
-      date: todayStr,
+      date: todayWibIso,
       durationMinutes: 20,
       romPercentage: 75,
       session: 'Pagi',
@@ -106,7 +124,7 @@ const app = createApp({
     const connectionTestLoading = ref(false);
     const initDbLoading = ref(false);
     let modalRefreshTimer = null;
-    let lastFocusedElement = null;
+    const focusStack = [];
 
     const toasts = ref([]);
     let toastIdCounter = 0;
@@ -280,7 +298,7 @@ const app = createApp({
                 padding: isNarrow ? 8 : 16,
                 color: CHART_COLORS.ink,
                 font: {
-                  family: "'Plus Jakarta Sans', sans-serif",
+                  family: "'IBM Plex Sans', sans-serif",
                   size: isNarrow ? 10.5 : 12,
                   weight: '600'
                 }
@@ -288,8 +306,8 @@ const app = createApp({
             },
             tooltip: {
               backgroundColor: CHART_COLORS.ink,
-              titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
-              bodyFont: { family: "'IBM Plex Mono', monospace", size: 11 },
+              titleFont: { family: "'IBM Plex Sans', sans-serif", size: 12, weight: '600' },
+              bodyFont: { family: "'IBM Plex Sans', sans-serif", size: 11 },
               padding: 12,
               cornerRadius: 8,
               callbacks: {
@@ -322,7 +340,7 @@ const app = createApp({
                 autoSkip: isNarrow || displayLogs.length > 10,
                 maxTicksLimit: isNarrow ? 5 : 10,
                 font: {
-                  family: "'IBM Plex Mono', monospace",
+                  family: "'IBM Plex Sans', sans-serif",
                   size: isNarrow ? 10 : 11
                 }
               }
@@ -386,8 +404,8 @@ const app = createApp({
     }
 
     function rememberFocusAndMoveTo(dialogId) {
-      if (!lastFocusedElement && document.activeElement instanceof HTMLElement) {
-        lastFocusedElement = document.activeElement;
+      if (document.activeElement instanceof HTMLElement) {
+        focusStack.push(document.activeElement);
       }
       nextTick(() => {
         const dialog = document.getElementById(dialogId);
@@ -400,14 +418,8 @@ const app = createApp({
     }
 
     function restoreFocusIfNoModal() {
-      const anyOpen = isPatientModalOpen.value ||
-        isAddPatientModalOpen.value ||
-        isEditPatientModalOpen.value ||
-        isQrModalOpen.value ||
-        isConfigModalOpen.value;
-      if (!anyOpen && lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
-        const target = lastFocusedElement;
-        lastFocusedElement = null;
+      const target = focusStack.pop();
+      if (target && typeof target.focus === 'function' && document.contains(target)) {
         nextTick(() => target.focus());
       }
     }
@@ -443,6 +455,8 @@ const app = createApp({
         }).catch(() => {
           showToast(qrPortalUrl.value, 'info');
         });
+      } else {
+        showToast(qrPortalUrl.value, 'info');
       }
     }
 
@@ -488,31 +502,12 @@ const app = createApp({
 
     const DAILY_AXIS_TARGET = 10;
 
-    const getTodayWibIso = () => {
-      try {
-        const parts = new Intl.DateTimeFormat('en-CA', {
-          timeZone: 'Asia/Jakarta',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit'
-        }).formatToParts(new Date());
-        const map = {};
-        parts.forEach((p) => { if (p.type !== 'literal') map[p.type] = p.value; });
-        if (map.year && map.month && map.day) return `${map.year}-${map.month}-${map.day}`;
-      } catch (e) {
-        // Fallback ke waktu lokal +7 jam
-      }
-      const wib = new Date(Date.now() + 7 * 3600 * 1000);
-      return wib.toISOString().slice(0, 10);
-    };
-
     const normalizeDateIso = (raw) => {
       const s = String(raw || '').trim();
       const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
       return m ? m[1] : s;
     };
 
-    const todayWibIso = getTodayWibIso();
     const selectedDailyDate = ref(todayWibIso);
 
     const shiftIsoDate = (isoStr, deltaDays) => {
@@ -552,7 +547,15 @@ const app = createApp({
       return null;
     });
 
-    const isViewingTodayDaily = computed(() => selectedDailyDate.value === getTodayWibIso());
+    const latestHardwareDateIso = computed(() => {
+      const d = latestHardwareSession.value?.log?.date;
+      return d ? normalizeDateIso(d) : '';
+    });
+
+    const isViewingTodayDaily = computed(() => {
+      const cur = selectedDailyDate.value || getTodayWibIso();
+      return cur >= getTodayWibIso();
+    });
 
     const dailyTargetSummary = computed(() => {
       const targetIso = selectedDailyDate.value || getTodayWibIso();
@@ -611,15 +614,13 @@ const app = createApp({
           remaining: Math.max(0, DAILY_AXIS_TARGET - d.reps),
           progressPct: d.reps > 0 ? Math.min(100, Math.round((d.reps / DAILY_AXIS_TARGET) * 100)) : 0,
           statusKey: isDone ? 'done' : (d.reps > 0 ? 'progress' : 'pending'),
-          statusLabel: isDone ? 'Sudah terpenuhi' : (d.reps > 0 ? 'Proses' : 'Belum dilakukan')
+          statusLabel: isDone ? 'Terpenuhi' : (d.reps > 0 ? 'Proses' : 'Belum')
         };
       });
 
       const fulfilled = completedAxes === 5;
       const compliancePct = Math.round((cappedTotal / (5 * DAILY_AXIS_TARGET)) * 100);
-      const statusBadgeText = fulfilled
-        ? 'Sudah Terpenuhi (5/5)'
-        : (totalReps > 0 ? `Proses Harian (${completedAxes}/5 Terpenuhi)` : 'Belum Dilakukan (0/5)');
+      const statusBadgeText = `${completedAxes}/5 Sumbu Terpenuhi`;
 
       return {
         dateIso: targetIso,
@@ -643,21 +644,29 @@ const app = createApp({
 
     const STROKE_PROFILE_SPECS = {
       Berat: {
-        label: 'Stroke Berat',
+        label: 'Berat',
+        romHint: '≥20°',
         shortSpec: 'Fleksi ≥20° · Ekstensi ≥12° · Abduksi ≥20° · Rotasi ≥25°',
-        badgeClass: 'bg-rosemark-soft text-rosemark-ink border-rosemark'
+        badgeClass: 'bg-rosemark-soft text-rosemark-ink border-rosemark/40'
       },
       Sedang: {
-        label: 'Stroke Sedang',
+        label: 'Sedang',
+        romHint: '≥35°',
         shortSpec: 'Fleksi ≥35° · Ekstensi ≥18° · Abduksi ≥35° · Rotasi ≥40°',
-        badgeClass: 'bg-ambermark-soft text-ambermark-ink border-ambermark'
+        badgeClass: 'bg-ambermark-soft text-ambermark-ink border-ambermark/40'
       },
       Ringan: {
-        label: 'Stroke Ringan',
+        label: 'Ringan',
+        romHint: '≥55°',
         shortSpec: 'Fleksi ≥55° · Ekstensi ≥28° · Abduksi ≥50° · Rotasi ≥55°',
-        badgeClass: 'bg-emeraldmark-soft text-emeraldmark-ink border-emeraldmark'
+        badgeClass: 'bg-brand-soft text-brand border-brand/30'
       }
     };
+
+    function getStrokeShortHint(cat) {
+      const spec = STROKE_PROFILE_SPECS[String(cat || '').trim()];
+      return spec ? spec.romHint : '';
+    }
 
     const activeStrokeProfileInfo = computed(() => {
       const fromDay = dailyTargetSummary.value.lastStrokeProfile;
@@ -849,11 +858,18 @@ const app = createApp({
       isEditPatientModalOpen.value = false;
       isQrModalOpen.value = false;
       isConfigModalOpen.value = false;
+      patients.value = [];
       selectedPatient.value = null;
+      qrModalPatient.value = null;
       dailyLogs.value = [];
+      searchQuery.value = '';
+      filterCategory.value = 'Semua';
+      selectedDailyDate.value = getTodayWibIso();
+      modalActiveTab.value = 'summary';
       portalError.value = '';
       dashboardError.value = '';
-      lastFocusedElement = null;
+      showLoginPassword.value = false;
+      focusStack.length = 0;
 
       await window.srKitApi.logout();
       currentUser.value = null;
@@ -917,13 +933,22 @@ const app = createApp({
       }
     }
 
+    function setModalTab(tab) {
+      modalActiveTab.value = tab;
+      if (tab === 'history') {
+        nextTick(() => renderExerciseChart('exerciseChartCanvas'));
+      }
+    }
+
     async function openPatientDetail(patient) {
       selectedPatient.value = patient;
       visibleLogLimit.value = 10;
+      selectedDailyDate.value = getTodayWibIso();
+      modalActiveTab.value = 'summary';
       isPatientModalOpen.value = true;
       rememberFocusAndMoveTo('patient-detail-dialog');
 
-      logForm.date = new Date().toISOString().split('T')[0];
+      logForm.date = getTodayWibIso();
       logForm.durationMinutes = 20;
       logForm.romPercentage = 75;
       logForm.session = 'Pagi';
@@ -995,13 +1020,19 @@ const app = createApp({
         });
 
         dailyLogs.value = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
-        nextTick(() => {
-          renderExerciseChart('exerciseChartCanvas');
-        });
+        if (modalActiveTab.value === 'history') {
+          nextTick(() => {
+            renderExerciseChart('exerciseChartCanvas');
+          });
+        }
 
         logForm.notes = '';
         showToast(`Rekap latihan ${selectedPatient.value.name} tersimpan.`, 'success');
       } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
         showToast(err.message || 'Gagal menyimpan catatan latihan.', 'error');
       } finally {
         isSubmittingLog.value = false;
@@ -1053,6 +1084,10 @@ const app = createApp({
           5500
         );
       } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
         showToast(err.message || 'Gagal mendaftarkan pasien baru.', 'error');
       } finally {
         isSubmittingPatient.value = false;
@@ -1099,6 +1134,10 @@ const app = createApp({
         closeEditPatientModal();
         showToast(`Profil ${updated.name} diperbarui.`, 'success');
       } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
         showToast(err.message || 'Gagal memperbarui profil pasien.', 'error');
       } finally {
         isUpdatingPatient.value = false;
@@ -1106,6 +1145,8 @@ const app = createApp({
     }
 
     function openConfigModal() {
+      gasEndpointInput.value = window.srKitApi.getEndpointUrl();
+      gasApiKeyInput.value = window.srKitApi.getApiKey();
       isConfigModalOpen.value = true;
       rememberFocusAndMoveTo('config-modal-dialog');
     }
@@ -1255,6 +1296,7 @@ const app = createApp({
       portalError,
       dashboardError,
       loginForm,
+      showLoginPassword,
       patients,
       selectedPatient,
       dailyLogs,
@@ -1263,6 +1305,7 @@ const app = createApp({
       visibleLogLimit,
       chartRange,
       isPatientModalOpen,
+      modalActiveTab,
       isAddPatientModalOpen,
       isEditPatientModalOpen,
       isQrModalOpen,
@@ -1292,6 +1335,7 @@ const app = createApp({
       totalMinutesTrained,
       targetGapText,
       latestHardwareSession,
+      latestHardwareDateIso,
       dailyTargetSummary,
       activeStrokeProfileInfo,
       selectedDailyDate,
@@ -1300,6 +1344,8 @@ const app = createApp({
       stepDailyDate,
       resetDailyDateToToday,
       jumpToLatestHardwareDate,
+      getStrokeShortHint,
+      setModalTab,
       latestMovementAxes,
       maxAxisReps,
       printGeneratedAt,

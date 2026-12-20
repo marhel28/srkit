@@ -164,6 +164,32 @@ const app = createApp({
       return String(words[0] || 'SR').slice(0, 2).toUpperCase();
     }
 
+    function getAvatarUrl(entity, roleHint = '') {
+      const custom = entity && typeof entity.avatar === 'string' ? entity.avatar.trim() : '';
+      if (custom && (/^https?:\/\//i.test(custom) || /^assets\//i.test(custom) || /^data:image\//i.test(custom))) {
+        return custom;
+      }
+      const role = String((entity && entity.role) || roleHint || '').toLowerCase();
+      if (role.includes('dokter')) return 'assets/avatar-doctor.png';
+      if (role.includes('perawat') || role.includes('fisio') || role.includes('medis') || role.includes('staf')) {
+        return 'assets/avatar-nurse.png';
+      }
+      return 'assets/avatar-patient.png';
+    }
+
+    function getAxisSvg(axisKey, statusKey = 'pending') {
+      const stroke = statusKey === 'done' ? '#0D6E4F' : statusKey === 'progress' ? '#0B3B60' : '#475569';
+      const arrow = statusKey === 'done' ? '#0D6E4F' : '#1D5B8C';
+      const svgMap = {
+        fleksi: `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="2.5"/><path d="M10 10v11"/><path d="M10 13h8l3-5" stroke="${arrow}"/><path d="M19 6l2.5 2-1.5 2.5" stroke="${arrow}"/></svg>`,
+        ekstensi: `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="17" cy="7" r="2.5"/><path d="M17 10v11"/><path d="M17 13l-9 4" stroke="${arrow}"/><path d="M8 14l-1.5 3.5 3.5 1" stroke="${arrow}"/></svg>`,
+        abduksi: `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="7" r="2.5"/><path d="M14 10v11"/><path d="M14 13l-8-4" stroke="${arrow}"/><path d="M7.5 7.5L5.5 9l1.5 2.5" stroke="${arrow}"/><path d="M14 13l8-4" stroke="${arrow}"/><path d="M20.5 7.5L22.5 9 21 11.5" stroke="${arrow}"/></svg>`,
+        aduksi: `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="7" r="2.5"/><path d="M14 10v11"/><path d="M5 11l6 4" stroke="${arrow}"/><path d="M9.5 16l2.5-1-1-2.5" stroke="${arrow}"/><path d="M23 11l-6 4" stroke="${arrow}"/><path d="M18.5 16l-2.5-1 1-2.5" stroke="${arrow}"/></svg>`,
+        rotasi: `<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="14" r="3"/><path d="M7 14a7 7 0 0 1 11.8-5" stroke="${arrow}"/><path d="M19 6v3.5h-3.5" stroke="${arrow}"/><path d="M21 14a7 7 0 0 1-11.8 5" stroke="${arrow}"/><path d="M9 22v-3.5h3.5" stroke="${arrow}"/></svg>`
+      };
+      return svgMap[axisKey] || svgMap.fleksi;
+    }
+
     function formatLocalTime(isoStr) {
       if (!isoStr) return '';
       const d = new Date(isoStr);
@@ -1520,6 +1546,8 @@ const app = createApp({
       printSessionRows,
 
       getInitials,
+      getAvatarUrl,
+      getAxisSvg,
       formatLocalTime,
       formatShortDate,
       formatFullDate,

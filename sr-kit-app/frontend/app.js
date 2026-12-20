@@ -254,11 +254,11 @@ const app = createApp({
         const key = String(l.date || '').split('T')[0];
         const shortDate = formatShortDate(key);
         const timeStr = formatLocalTime(l.createdAt);
+        if (timeStr) {
+          return isNarrow && singleDayOnly ? timeStr : [shortDate, timeStr];
+        }
         if (dateCounts[key] > 1) {
-          if (isNarrow && singleDayOnly) {
-            return timeStr || `#${idx + 1}`;
-          }
-          return timeStr ? [shortDate, timeStr] : [shortDate, `#${idx + 1}`];
+          return [shortDate, `#${idx + 1}`];
         }
         return isNarrow ? [shortDate, formatShortSession(l.session)] : `${shortDate} (${l.session})`;
       });
@@ -266,6 +266,9 @@ const app = createApp({
       const durationData = displayLogs.map(l => Number(l.durationMinutes) || 0);
       const romData = displayLogs.map(l => Number(l.romPercentage) || 0);
       const targetSeries = displayLogs.map(() => targetRom);
+      const maxDuration = Math.max(...durationData, 5);
+      const durationAxisMax = maxDuration <= 10 ? 10 : Math.ceil((maxDuration * 1.4) / 5) * 5;
+      const durationStep = durationAxisMax <= 10 ? 2 : durationAxisMax <= 30 ? 5 : 10;
 
       const ctx = canvas.getContext('2d');
       chartInstance = new Chart(ctx, {
@@ -311,6 +314,7 @@ const app = createApp({
               borderDash: [5, 4],
               pointRadius: 0,
               pointHoverRadius: 0,
+              pointStyle: 'line',
               fill: false,
               yAxisID: 'yRom',
               order: 2
@@ -323,7 +327,7 @@ const app = createApp({
           maintainAspectRatio: false,
           layout: {
             // Extra top margin keeps 100% points and Y ticks clear of legend on 390px screens
-            padding: { top: 8, bottom: 4, left: 2, right: 2 }
+            padding: { top: isNarrow ? 18 : 10, bottom: 4, left: 2, right: 2 }
           },
           interaction: {
             mode: 'index',
@@ -335,8 +339,8 @@ const app = createApp({
               align: isNarrow ? 'start' : 'center',
               labels: {
                 usePointStyle: true,
-                boxWidth: 8,
-                padding: isNarrow ? 8 : 16,
+                boxWidth: isNarrow ? 12 : 14,
+                padding: isNarrow ? 14 : 18,
                 color: CHART_COLORS.ink,
                 font: {
                   family: "'IBM Plex Sans', sans-serif",
@@ -396,10 +400,10 @@ const app = createApp({
                 font: { weight: '600', size: 11 }
               },
               min: 0,
-              max: Math.max(50, Math.ceil((Math.max(...durationData, 30) + 10) / 10) * 10),
+              max: durationAxisMax,
               ticks: {
                 color: CHART_COLORS.muted,
-                stepSize: 10
+                stepSize: durationStep
               },
               grid: {
                 color: CHART_COLORS.grid
@@ -1191,10 +1195,7 @@ const app = createApp({
     }
 
     function openConfigModal() {
-      gasEndpointInput.value = window.srKitApi.getEndpointUrl();
-      gasApiKeyInput.value = window.srKitApi.getApiKey();
-      isConfigModalOpen.value = true;
-      rememberFocusAndMoveTo('config-modal-dialog');
+      return;
     }
 
     function closeConfigModal() {
@@ -1399,7 +1400,6 @@ const app = createApp({
       if (isQrModalOpen.value) return 'qr-modal-dialog';
       if (isEditPatientModalOpen.value) return 'edit-patient-dialog';
       if (isStaffModalOpen.value) return 'staff-modal-dialog';
-      if (isConfigModalOpen.value) return 'config-modal-dialog';
       if (isAddPatientModalOpen.value) return 'add-patient-dialog';
       if (isPatientModalOpen.value) return 'patient-detail-dialog';
       return '';
@@ -1413,7 +1413,6 @@ const app = createApp({
         if (activeId === 'qr-modal-dialog') closeQrModal();
         else if (activeId === 'edit-patient-dialog') closeEditPatientModal();
         else if (activeId === 'staff-modal-dialog') closeStaffModal();
-        else if (activeId === 'config-modal-dialog') closeConfigModal();
         else if (activeId === 'add-patient-dialog') closeAddPatientModal();
         else if (activeId === 'patient-detail-dialog') closePatientDetail();
         return;

@@ -15,22 +15,22 @@
                     {{ selectedPatient?.id }}
                   </span>
                 </div>
-                <p class="text-sm text-muted mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <span class="inline-flex items-center gap-1"><i class="ph ph-user text-muted" aria-hidden="true"></i>{{ selectedPatient?.age }} thn ({{ selectedPatient?.gender }})</span>
-                  <span aria-hidden="true">·</span>
-                  <span class="inline-flex items-center gap-1"><i class="ph ph-sliders-horizontal text-brand" aria-hidden="true"></i>Profil Paten: <strong class="text-ink font-semibold">{{ activeStrokeProfileInfo.label }}</strong> ({{ activeStrokeProfileInfo.fromHardware ? 'Data Alat' : 'Default Pasien' }})</span>
-                  <span aria-hidden="true">·</span>
-                  <span class="inline-flex items-center gap-1"><i class="ph ph-stethoscope text-muted" aria-hidden="true"></i>DPJP: {{ selectedPatient?.doctorInCharge }}</span>
+                <p class="text-sm text-muted mt-1 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2.5 gap-y-1">
+                  <span class="inline-flex items-center gap-1.5"><i class="ph ph-user text-muted shrink-0" aria-hidden="true"></i>{{ selectedPatient?.age }} thn ({{ selectedPatient?.gender }})</span>
+                  <span class="hidden sm:inline" aria-hidden="true">·</span>
+                  <span class="inline-flex items-center gap-1.5"><i class="ph ph-sliders-horizontal text-brand shrink-0" aria-hidden="true"></i>Profil Paten: <strong class="text-ink font-semibold">{{ activeStrokeProfileInfo.label }}</strong> ({{ activeStrokeProfileInfo.fromHardware ? 'Data Alat' : 'Default Pasien' }})</span>
+                  <span class="hidden sm:inline" aria-hidden="true">·</span>
+                  <span class="inline-flex items-center gap-1.5"><i class="ph ph-stethoscope text-muted shrink-0" aria-hidden="true"></i>DPJP: {{ selectedPatient?.doctorInCharge }}</span>
                 </p>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 shrink-0 no-print">
+            <div class="grid grid-cols-2 w-full md:flex md:w-auto items-center gap-2 shrink-0 no-print">
               <button
                 type="button"
                 @click="refreshSelectedPatientLogs(false, 'patientPortalChartCanvas')"
                 :disabled="isLogsLoading"
-                class="min-h-[48px] min-w-[48px] rounded-md px-4 bg-paper hover:bg-tint text-ink font-semibold text-sm border border-ctrlborder flex items-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+                class="min-h-[48px] min-w-[48px] rounded-md px-3 sm:px-4 bg-paper hover:bg-tint text-ink font-semibold text-sm border border-ctrlborder flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
               >
                 <i :class="['ph ph-arrows-clockwise text-base', isLogsLoading ? 'animate-spin' : '']" aria-hidden="true"></i>
                 <span>{{ isLogsLoading ? 'Memuat...' : 'Segarkan Data' }}</span>
@@ -38,7 +38,7 @@
               <button
                 type="button"
                 @click="printPatientReport"
-                class="min-h-[48px] min-w-[48px] rounded-md px-4 bg-brand hover:bg-brand-deep text-white font-semibold text-sm flex items-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                class="min-h-[48px] min-w-[48px] rounded-md px-3 sm:px-4 bg-brand hover:bg-brand-deep text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <i class="ph ph-printer text-base" aria-hidden="true"></i>
                 <span>Cetak Ringkasan</span>
@@ -108,39 +108,36 @@
                 </span>
               </div>
 
-              <div class="mt-3.5 flex flex-wrap items-center gap-2 no-print">
+              <div class="mt-3.5 grid grid-cols-[auto_1fr_auto] sm:flex sm:flex-wrap items-center gap-2 no-print">
                 <button
                   type="button"
                   @click="stepDailyDate(-1)"
-                  class="min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold bg-paper text-ink border border-ctrlborder hover:bg-tint inline-flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  class="min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold bg-paper text-ink border border-ctrlborder hover:bg-tint inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
                   <i class="ph ph-caret-left text-sm" aria-hidden="true"></i>
-                  <span>Kemarin</span>
+                  <span class="hidden sm:inline">Kemarin</span>
                 </button>
-                <div class="relative inline-flex items-center">
-                  <i class="ph ph-calendar text-muted text-sm absolute left-3 pointer-events-none" aria-hidden="true"></i>
-                  <input
-                    type="date"
-                    v-model="selectedDailyDate"
-                    :max="todayWibIso"
-                    aria-label="Pilih tanggal laporan harian"
-                    class="min-h-[48px] rounded-md border border-ctrlborder bg-paper text-ink placeholder:text-muted/90 text-xs tabular-nums pl-8 pr-3 transition-colors focus:border-brand focus:ring-1 focus:ring-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                  />
-                </div>
+                <input
+                  type="date"
+                  v-model="selectedDailyDate"
+                  :max="todayWibIso"
+                  aria-label="Pilih tanggal laporan harian"
+                  class="w-full sm:w-auto min-h-[48px] rounded-md border border-ctrlborder bg-paper text-ink placeholder:text-muted/90 text-xs tabular-nums px-3 transition-colors focus:border-brand focus:ring-1 focus:ring-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                />
                 <button
                   type="button"
                   @click="stepDailyDate(1)"
                   :disabled="isViewingTodayDaily"
-                  class="min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold bg-paper text-ink border border-ctrlborder hover:bg-tint inline-flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40"
+                  class="min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold bg-paper text-ink border border-ctrlborder hover:bg-tint inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40"
                 >
-                  <span>Besok</span>
+                  <span class="hidden sm:inline">Besok</span>
                   <i class="ph ph-caret-right text-sm" aria-hidden="true"></i>
                 </button>
                 <button
                   v-if="!isViewingTodayDaily"
                   type="button"
                   @click="resetDailyDateToToday"
-                  class="min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold bg-brand text-white hover:bg-brand-deep transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  class="col-span-3 sm:col-span-1 min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold bg-brand text-white hover:bg-brand-deep transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
                   Hari Ini
                 </button>
@@ -148,7 +145,7 @@
                   v-if="latestHardwareDateIso && dailyTargetSummary.dateIso !== latestHardwareDateIso"
                   type="button"
                   @click="jumpToLatestHardwareDate"
-                  class="min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold bg-brand-soft text-brand border border-brand/30 hover:bg-tint inline-flex items-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                  class="col-span-3 sm:col-span-1 min-h-[48px] min-w-[48px] rounded-md px-3 text-xs font-semibold bg-brand-soft text-brand border border-brand/30 hover:bg-tint inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
                   <i class="ph ph-arrow-bend-up-right text-sm" aria-hidden="true"></i>
                   <span>Ke Sesi Terakhir ({{ formatShortDate(latestHardwareDateIso) }})</span>
@@ -212,8 +209,8 @@
               </p>
             </div>
 
-            <div class="mt-4 pt-4 border-t border-hairline grid grid-cols-2 sm:grid-cols-4 gap-y-3 divide-x divide-hairline text-sm">
-              <div class="pr-3">
+            <div class="mt-4 pt-4 border-t border-hairline grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-0 sm:divide-x divide-hairline text-sm">
+              <div class="sm:pr-3">
                 <p class="text-xs font-medium text-muted flex items-center gap-1">
                   <i class="ph ph-chart-line-up text-brand" aria-hidden="true"></i>
                   <span>ROM Puncak</span>
@@ -222,7 +219,7 @@
                   {{ dailyTargetSummary.sessionCount > 0 ? (dailyTargetSummary.peakRomDeg + '°') : '-' }}
                 </p>
               </div>
-              <div class="px-3">
+              <div class="sm:px-3">
                 <p class="text-xs font-medium text-muted flex items-center gap-1">
                   <i class="ph ph-gauge text-brand" aria-hidden="true"></i>
                   <span>Rata-rata ROM</span>
@@ -231,7 +228,7 @@
                   {{ dailyTargetSummary.sessionCount > 0 ? (dailyTargetSummary.avgRomPct + '%') : '-' }}
                 </p>
               </div>
-              <div class="pr-3 sm:px-3">
+              <div class="sm:px-3">
                 <p class="text-xs font-medium text-muted flex items-center gap-1">
                   <i class="ph ph-check-square text-emeraldmark" aria-hidden="true"></i>
                   <span>Kepatuhan</span>
@@ -240,12 +237,29 @@
                   {{ dailyTargetSummary.compliancePct }}% <span class="text-xs font-normal text-muted">({{ dailyTargetSummary.totalReps }}/50)</span>
                 </p>
               </div>
-              <div class="pl-3">
+              <div class="sm:pl-3">
                 <p class="text-xs font-medium text-muted flex items-center gap-1">
-                  <i class="ph ph-battery-medium text-muted" aria-hidden="true"></i>
+                  <i
+                    :class="[
+                      'ph',
+                      dailyTargetSummary.lastBattery !== null && dailyTargetSummary.lastBattery <= 25
+                        ? 'ph-battery-low text-rosemark'
+                        : dailyTargetSummary.lastBattery !== null && dailyTargetSummary.lastBattery <= 50
+                          ? 'ph-battery-medium text-ambermark'
+                          : dailyTargetSummary.lastBattery !== null
+                            ? 'ph-battery-high text-emeraldmark'
+                            : 'ph-battery-empty text-muted'
+                    ]"
+                    aria-hidden="true"
+                  ></i>
                   <span>Baterai Watch</span>
                 </p>
-                <p class="tabular-nums font-bold text-ink mt-0.5">
+                <p
+                  :class="[
+                    'tabular-nums font-bold mt-0.5',
+                    dailyTargetSummary.lastBattery !== null && dailyTargetSummary.lastBattery <= 25 ? 'text-rosemark' : 'text-ink'
+                  ]"
+                >
                   {{ dailyTargetSummary.lastBattery !== null ? dailyTargetSummary.lastBattery + '%' : '-' }}
                 </p>
               </div>
@@ -256,7 +270,7 @@
             <div>
               <div class="flex items-center gap-2.5 pb-3.5 border-b border-hairline">
                 <div class="w-8 h-8 rounded-md bg-brand-soft flex items-center justify-center shrink-0" aria-hidden="true">
-                  <i class="ph-duotone ph-activity text-brand text-lg"></i>
+                  <i class="ph-duotone ph-heartbeat text-brand text-lg"></i>
                 </div>
                 <h3 class="text-base font-bold text-ink">Ringkasan Klinis</h3>
               </div>
@@ -270,6 +284,26 @@
                 </div>
                 <p class="text-[clamp(1.75rem,1.4rem+0.9vw,2.25rem)] leading-none tracking-tight tabular-nums font-bold text-brand mt-2">{{ averageRom }}%</p>
                 <p class="text-xs font-medium text-muted mt-1.5">{{ targetGapText }}</p>
+
+                <div class="mt-5">
+                  <div class="relative w-full h-3 rounded-sm bg-tint border border-hairline overflow-visible">
+                    <div
+                      class="h-full rounded-sm transition-all"
+                      :class="averageRom >= (selectedPatient?.targetRom || 85) ? 'bg-emeraldmark' : 'bg-brand'"
+                      :style="{ width: Math.min(100, Math.max(0, averageRom)) + '%' }"
+                    ></div>
+                    <div
+                      class="absolute -top-1 -bottom-1 w-0.5 bg-ambermark"
+                      :style="{ left: Math.min(100, Math.max(0, selectedPatient?.targetRom || 85)) + '%' }"
+                      :title="'Garis target ' + (selectedPatient?.targetRom || 85) + '%'"
+                    ></div>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] tabular-nums text-muted mt-1.5">
+                    <span>0%</span>
+                    <span class="font-semibold text-ambermark">Target {{ selectedPatient?.targetRom || 85 }}%</span>
+                    <span>100%</span>
+                  </div>
+                </div>
               </div>
             </div>
 

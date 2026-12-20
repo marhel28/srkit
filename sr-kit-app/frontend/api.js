@@ -508,7 +508,11 @@ const api = {
       if (res && res.success && Array.isArray(res.data)) {
         return res.data;
       }
-      throw new Error((res && (res.error || res.message)) || 'Gagal memuat daftar akun tenaga medis. Silakan coba lagi atau hubungi administrator.');
+      const rawErr = (res && (res.error || res.message)) || '';
+      if (/aksi tidak dikenali|unknown action/i.test(rawErr)) {
+        throw new Error('Fitur pengelolaan akun sedang menunggu pembaruan layanan oleh administrator.');
+      }
+      throw new Error(rawErr || 'Gagal memuat daftar akun tenaga medis. Silakan coba lagi atau hubungi administrator.');
     }
     const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
     const base = stored.length ? stored : DEMO_USERS.filter(u => !isPatientRoleStr(u.role));

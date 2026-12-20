@@ -28,7 +28,8 @@ const STORAGE_KEYS = {
   PATIENTS: 'srkit_mock_patients',
   LOGS: 'srkit_mock_logs',
   USER: 'srkit_current_user',
-  DEMO_PASSWORDS: 'srkit_mock_patient_auth'
+  DEMO_PASSWORDS: 'srkit_mock_patient_auth',
+  DEMO_STAFF: 'srkit_mock_staff_users'
 };
 
 // Single default patient matching single hardware station setup
@@ -211,7 +212,8 @@ const api = {
     }
 
     const extraAuth = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_PASSWORDS), []);
-    const allUsers = [...DEMO_USERS, ...extraAuth];
+    const customStaff = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
+    const allUsers = customStaff.length ? [...customStaff, ...extraAuth] : [...DEMO_USERS, ...extraAuth];
     const lowId = normId.toLowerCase();
 
     const user = allUsers.find(u =>
@@ -488,6 +490,121 @@ const api = {
     } catch (e) {
       return { success: false, message: 'Gagal memanggil inisialisasi database Apps Script.' };
     }
+  },
+
+  async getStaffUsers() {
+    const user = this.getCurrentUser();
+    if (user && isPatientRoleStr(user.role)) {
+      throw new Error('Akses ditolak: Hanya tenaga medis yang dapat melihat akun staf.');
+    }
+    if (this.isLiveMode()) {
+      const res = await this.request('getStaffUsers', 'GET');
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
+      if (res && res.success && Array.isArray(res.data)) {
+        return res.data;
+      }
+      throw new Error((res && (res.error || res.message)) || 'Gagal mengambil daftar akun medis. Pastikan Apps Script sudah di-deploy versi terbaru.');
+    }
+    const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
+    const base = stored.length ? stored : DEMO_USERS.filter(u => !isPatientRoleStr(u.role));
+    return base.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, createdAt: u.createdAt || '' }));
+  },
+
+  async addStaffUser(staffData) {
+    const user = this.getCurrentUser();
+    if (user && isPatientRoleStr(user.role)) {
+      throw new Error('Akses ditolak: Hanya tenaga medis yang dapat menambah akun staf.');
+    }
+    if (this.isLiveMode()) {
+      const res = await this.request('addStaffUser', 'POST', staffData);
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
+      if (res && res.success && res.data) {
+        return res.data;
+      }
+      throw new Error((res && (res.error || res.message)) || 'Gagal menambahkan akun tenaga medis.');
+    }
+    const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
+    const list = stored.length ? [...stored] : DEMO_USERS.filter(u => !isPatientRoleStr(u.role)).map(u => ({ ...u }));
+    const email = String(staffData.email || '').trim().toLowerCase();
+    if (list.some(u => String(u.email || '').toLowerCase() === email)) {
+      throw new Error(`Email "${email}" sudah terdaftar.`);
+    }
+    const newId = `USR-${String(list.length + 10).padStart(3, '0')}`;
+    const entry = {
+      id: newId,
+      name: String(staffData.name || '').trim(),
+      email,
+      password: String(staffData.password || ''),
+      role: staffData.role || 'Perawat',
+      patientId: '',
+      avatar: '',
+      createdAt: new Date().toISOString()
+    };
+    list.push(entry);
+    localStorage.setItem(STORAGE_KEYS.DEMO_STAFF, JSON.stringify(list));
+    return { id: entry.id, name: entry.name, email: entry.email, role: entry.role, createdAt: entry.createdAt };
+  },
+
+  async resetStaffPassword(userId, newPassword) {
+    const user = this.getCurrentUser();
+    if (user && isPatientRoleStr(user.role)) {
+      throw new Error('Akses ditolak: Hanya tenaga medis yang dapat mengubah kata sandi staf.');
+    }
+    if (this.isLiveMode()) {
+      const res = await this.request('resetStaffPassword', 'POST', { id: userId, newPassword });
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
+      if (res && res.success) return res.data || { id: userId, updated: true };
+      throw new Error((res && (res.error || res.message)) || 'Gagal mengubah kata sandi.');
+    }
+    const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
+    const list = stored.length ? [...stored] : DEMO_USERS.filter(u => !isPatientRoleStr(u.role)).map(u => ({ ...u }));
+    const idx = list.findIndex(u => String(u.id) === String(userId));
+    if (idx === -1) throw new Error('Akun tidak ditemukan.');
+    list[idx].password = String(newPassword || '');
+    localStorage.setItem(STORAGE_KEYS.DEMO_STAFF, JSON.stringify(list));
+    return { id: userId, updated: true };
+  },
+
+  async deleteStaffUser(userId) {
+    const user = this.getCurrentUser();
+    if (user && isPatientRoleStr(user.role)) {
+      throw new Error('Akses ditolak: Hanya tenaga medis yang dapat menghapus akun staf.');
+    }
+    if (user && String(user.id) === String(userId)) {
+      throw new Error('Tidak dapat menghapus akun yang sedang Anda gunakan.');
+    }
+    if (this.isLiveMode()) {
+      const res = await this.request('deleteStaffUser', 'POST', { id: userId });
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
+      if (res && res.success) return res.data || { id: userId, deleted: true };
+      throw new Error((res && (res.error || res.message)) || 'Gagal menghapus akun tenaga medis.');
+    }
+    const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
+    const list = stored.length ? [...stored] : DEMO_USERS.filter(u => !isPatientRoleStr(u.role)).map(u => ({ ...u }));
+    if (list.length <= 1) throw new Error('Minimal harus tersisa 1 akun tenaga medis.');
+    const next = list.filter(u => String(u.id) !== String(userId));
+    localStorage.setItem(STORAGE_KEYS.DEMO_STAFF, JSON.stringify(next));
+    return { id: userId, deleted: true };
   },
 
   // Extract structured hardware exercise counts or fallback from station log text

@@ -76,6 +76,21 @@ const app = createApp({
     const isEditPatientModalOpen = ref(false);
     const isQrModalOpen = ref(false);
     const isConfigModalOpen = ref(false);
+    const isStaffModalOpen = ref(false);
+    const staffUsers = ref([]);
+    const isStaffLoading = ref(false);
+    const isSubmittingStaff = ref(false);
+    const staffError = ref('');
+    const showStaffPassword = ref(false);
+    const staffForm = reactive({
+      name: '',
+      email: '',
+      role: 'Perawat',
+      password: ''
+    });
+    const resetPwTarget = ref(null);
+    const resetPwValue = ref('');
+    const isResettingPw = ref(false);
 
     const qrModalPatient = ref(null);
     const qrPortalUrl = ref('');
@@ -858,6 +873,11 @@ const app = createApp({
       isEditPatientModalOpen.value = false;
       isQrModalOpen.value = false;
       isConfigModalOpen.value = false;
+      isStaffModalOpen.value = false;
+      staffUsers.value = [];
+      staffError.value = '';
+      resetPwTarget.value = null;
+      resetPwValue.value = '';
       patients.value = [];
       selectedPatient.value = null;
       qrModalPatient.value = null;
@@ -1156,6 +1176,137 @@ const app = createApp({
       restoreFocusIfNoModal();
     }
 
+    async function loadStaffUsers() {
+      isStaffLoading.value = true;
+      staffError.value = '';
+      try {
+        staffUsers.value = await window.srKitApi.getStaffUsers();
+      } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
+        staffError.value = err.message || 'Gagal memuat daftar akun tenaga medis.';
+      } finally {
+        isStaffLoading.value = false;
+      }
+    }
+
+    async function openStaffModal() {
+      staffForm.name = '';
+      staffForm.email = '';
+      staffForm.role = 'Perawat';
+      staffForm.password = '';
+      showStaffPassword.value = false;
+      resetPwTarget.value = null;
+      resetPwValue.value = '';
+      staffError.value = '';
+      isStaffModalOpen.value = true;
+      rememberFocusAndMoveTo('staff-modal-dialog');
+      await loadStaffUsers();
+    }
+
+    function closeStaffModal() {
+      isStaffModalOpen.value = false;
+      resetPwTarget.value = null;
+      resetPwValue.value = '';
+      restoreFocusIfNoModal();
+    }
+
+    async function submitNewStaff() {
+      staffError.value = '';
+      if (!staffForm.name.trim() || !staffForm.email.trim()) {
+        staffError.value = 'Nama lengkap dan email wajib diisi.';
+        return;
+      }
+      if (!staffForm.password || staffForm.password.length < 6) {
+        staffError.value = 'Kata sandi minimal 6 karakter.';
+        return;
+      }
+      isSubmittingStaff.value = true;
+      try {
+        const created = await window.srKitApi.addStaffUser({
+          name: staffForm.name.trim(),
+          email: staffForm.email.trim(),
+          role: staffForm.role,
+          password: staffForm.password
+        });
+        staffUsers.value.push(created);
+        staffForm.name = '';
+        staffForm.email = '';
+        staffForm.role = 'Perawat';
+        staffForm.password = '';
+        showToast(`Akun ${created.email} (${created.role}) ditambahkan.`, 'success', 4200);
+      } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
+        staffError.value = err.message || 'Gagal menambahkan akun tenaga medis.';
+        showToast(staffError.value, 'error');
+      } finally {
+        isSubmittingStaff.value = false;
+      }
+    }
+
+    function openResetStaffPw(user) {
+      resetPwTarget.value = user;
+      resetPwValue.value = '';
+      staffError.value = '';
+    }
+
+    function cancelResetStaffPw() {
+      resetPwTarget.value = null;
+      resetPwValue.value = '';
+    }
+
+    async function submitResetStaffPw() {
+      if (!resetPwTarget.value) return;
+      if (!resetPwValue.value || resetPwValue.value.length < 6) {
+        staffError.value = 'Kata sandi baru minimal 6 karakter.';
+        return;
+      }
+      isResettingPw.value = true;
+      staffError.value = '';
+      try {
+        await window.srKitApi.resetStaffPassword(resetPwTarget.value.id, resetPwValue.value);
+        showToast(`Kata sandi ${resetPwTarget.value.email} diperbarui.`, 'success');
+        resetPwTarget.value = null;
+        resetPwValue.value = '';
+      } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
+        staffError.value = err.message || 'Gagal mengubah kata sandi.';
+        showToast(staffError.value, 'error');
+      } finally {
+        isResettingPw.value = false;
+      }
+    }
+
+    async function removeStaffUser(user) {
+      if (!user || (currentUser.value && String(user.id) === String(currentUser.value.id))) return;
+      if (!window.confirm(`Hapus akun tenaga medis ${user.name} (${user.email})?`)) return;
+      staffError.value = '';
+      try {
+        await window.srKitApi.deleteStaffUser(user.id);
+        staffUsers.value = staffUsers.value.filter(u => String(u.id) !== String(user.id));
+        if (resetPwTarget.value && String(resetPwTarget.value.id) === String(user.id)) {
+          resetPwTarget.value = null;
+          resetPwValue.value = '';
+        }
+        showToast(`Akun ${user.email} dihapus.`, 'info');
+      } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
+        staffError.value = err.message || 'Gagal menghapus akun.';
+        showToast(staffError.value, 'error');
+      }
+    }
+
     function resetTableFilters() {
       searchQuery.value = '';
       filterCategory.value = 'Semua';
@@ -1221,6 +1372,7 @@ const app = createApp({
     function getActiveModalId() {
       if (isQrModalOpen.value) return 'qr-modal-dialog';
       if (isEditPatientModalOpen.value) return 'edit-patient-dialog';
+      if (isStaffModalOpen.value) return 'staff-modal-dialog';
       if (isConfigModalOpen.value) return 'config-modal-dialog';
       if (isAddPatientModalOpen.value) return 'add-patient-dialog';
       if (isPatientModalOpen.value) return 'patient-detail-dialog';
@@ -1234,6 +1386,7 @@ const app = createApp({
       if (e.key === 'Escape') {
         if (activeId === 'qr-modal-dialog') closeQrModal();
         else if (activeId === 'edit-patient-dialog') closeEditPatientModal();
+        else if (activeId === 'staff-modal-dialog') closeStaffModal();
         else if (activeId === 'config-modal-dialog') closeConfigModal();
         else if (activeId === 'add-patient-dialog') closeAddPatientModal();
         else if (activeId === 'patient-detail-dialog') closePatientDetail();
@@ -1310,6 +1463,16 @@ const app = createApp({
       isEditPatientModalOpen,
       isQrModalOpen,
       isConfigModalOpen,
+      isStaffModalOpen,
+      staffUsers,
+      isStaffLoading,
+      isSubmittingStaff,
+      staffError,
+      showStaffPassword,
+      staffForm,
+      resetPwTarget,
+      resetPwValue,
+      isResettingPw,
       qrModalPatient,
       qrPortalUrl,
       qrSvgMarkup,
@@ -1386,6 +1549,14 @@ const app = createApp({
       copyQrUrl,
       openConfigModal,
       closeConfigModal,
+      openStaffModal,
+      closeStaffModal,
+      loadStaffUsers,
+      submitNewStaff,
+      openResetStaffPw,
+      cancelResetStaffPw,
+      submitResetStaffPw,
+      removeStaffUser,
       parseLogHw,
       resetTableFilters,
       saveGasConfig,

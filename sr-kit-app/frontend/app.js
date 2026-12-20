@@ -512,6 +512,34 @@ const app = createApp({
       return m ? m[1] : s;
     };
 
+    const todayWibIso = getTodayWibIso();
+    const selectedDailyDate = ref(todayWibIso);
+
+    const shiftIsoDate = (isoStr, deltaDays) => {
+      const m = String(isoStr || todayWibIso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return todayWibIso;
+      const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+      d.setUTCDate(d.getUTCDate() + deltaDays);
+      return d.toISOString().slice(0, 10);
+    };
+
+    const stepDailyDate = (deltaDays) => {
+      const next = shiftIsoDate(selectedDailyDate.value, deltaDays);
+      if (next > getTodayWibIso()) return;
+      selectedDailyDate.value = next;
+    };
+
+    const resetDailyDateToToday = () => {
+      selectedDailyDate.value = getTodayWibIso();
+    };
+
+    const jumpToLatestHardwareDate = () => {
+      const last = latestHardwareSession.value;
+      if (last && last.log && last.log.date) {
+        selectedDailyDate.value = normalizeDateIso(last.log.date);
+      }
+    };
+
     const latestHardwareSession = computed(() => {
       if (!dailyLogs.value.length) return null;
       for (let i = dailyLogs.value.length - 1; i >= 0; i--) {
@@ -524,14 +552,20 @@ const app = createApp({
       return null;
     });
 
+    const isViewingTodayDaily = computed(() => selectedDailyDate.value === getTodayWibIso());
+
     const dailyTargetSummary = computed(() => {
-      const todayIso = getTodayWibIso();
+      const targetIso = selectedDailyDate.value || getTodayWibIso();
       const sums = { fleksi: 0, ekstensi: 0, abduksi: 0, aduksi: 0, rotasi: 0 };
       let sessionCount = 0;
+      let peakRomDeg = 0;
+      let romSum = 0;
+      let lastBattery = null;
+      let totalDurationMin = 0;
 
       for (let i = 0; i < dailyLogs.value.length; i++) {
         const log = dailyLogs.value[i];
-        if (normalizeDateIso(log.date) !== todayIso) continue;
+        if (normalizeDateIso(log.date) !== targetIso) continue;
         const hw = window.srKitApi.parseHardwareMetrics(log);
         if (!hw.isHardware) continue;
         sessionCount++;
@@ -540,6 +574,12 @@ const app = createApp({
         sums.abduksi += Number(hw.abduksiReps) || 0;
         sums.aduksi += Number(hw.aduksiReps) || 0;
         sums.rotasi += Number(hw.rotasiReps) || 0;
+        if ((Number(hw.peakRomDeg) || 0) > peakRomDeg) peakRomDeg = Number(hw.peakRomDeg) || 0;
+        romSum += Number(log.romPercentage) || 0;
+        totalDurationMin += Number(log.durationMinutes) || 0;
+        if (hw.watchBattery !== null && hw.watchBattery !== undefined) {
+          lastBattery = hw.watchBattery;
+        }
       }
 
       const defs = [
@@ -578,12 +618,17 @@ const app = createApp({
         : (totalReps > 0 ? `Proses Harian (${completedAxes}/5 Terpenuhi)` : 'Belum Dilakukan (0/5)');
 
       return {
-        dateIso: todayIso,
+        dateIso: targetIso,
+        isToday: targetIso === getTodayWibIso(),
         targetPerAxis: DAILY_AXIS_TARGET,
         sessionCount,
         completedAxes,
         totalAxes: 5,
         totalReps,
+        peakRomDeg,
+        avgRomPct: sessionCount > 0 ? Math.round(romSum / sessionCount) : 0,
+        totalDurationMin,
+        lastBattery,
         compliancePct,
         fulfilled,
         statusBadgeText,
@@ -1208,6 +1253,12 @@ const app = createApp({
       targetGapText,
       latestHardwareSession,
       dailyTargetSummary,
+      selectedDailyDate,
+      todayWibIso,
+      isViewingTodayDaily,
+      stepDailyDate,
+      resetDailyDateToToday,
+      jumpToLatestHardwareDate,
       latestMovementAxes,
       maxAxisReps,
       printGeneratedAt,

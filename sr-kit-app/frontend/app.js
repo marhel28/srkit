@@ -1396,4 +1396,46 @@ const app = createApp({
   }
 });
 
-app.mount('#app');
+const SRKIT_PARTIALS = [
+  { id: 'slot-login', path: 'partials/login.html' },
+  { id: 'slot-header', path: 'partials/header.html' },
+  { id: 'slot-patient-portal', path: 'partials/patient-portal.html' },
+  { id: 'slot-dashboard', path: 'partials/dashboard.html' },
+  { id: 'slot-modals', path: 'partials/modals.html' },
+  { id: 'slot-print-report', path: 'partials/print-report.html' }
+];
+
+async function bootstrapSrKitApp() {
+  try {
+    const loaded = await Promise.all(
+      SRKIT_PARTIALS.map(async (item) => {
+        const res = await fetch(item.path, { cache: 'no-cache' });
+        if (!res.ok) {
+          throw new Error(`Gagal memuat ${item.path} (HTTP ${res.status})`);
+        }
+        return { id: item.id, html: await res.text() };
+      })
+    );
+    loaded.forEach(({ id, html }) => {
+      const slot = document.getElementById(id);
+      // outerHTML removes the wrapper div so sticky <header> stays a direct child of #app.
+      if (slot) slot.outerHTML = html;
+    });
+  } catch (err) {
+    const root = document.getElementById('app');
+    if (root) {
+      root.removeAttribute('v-cloak');
+      root.innerHTML = `
+        <div style="max-width:520px;margin:64px auto;padding:24px;background:#fff;border:1px solid #d8e0e9;border-radius:8px;font-family:'IBM Plex Sans',sans-serif;color:#0f172a">
+          <h1 style="font-size:18px;font-weight:700;margin:0 0 8px">Gagal Memuat Komponen Portal</h1>
+          <p style="font-size:14px;color:#475569;margin:0">${String((err && err.message) || err)}</p>
+          <p style="font-size:12px;color:#475569;margin:12px 0 0">Jalankan portal melalui server HTTP atau HTTPS (Vercel), bukan file:// lokal.</p>
+        </div>
+      `;
+    }
+    return;
+  }
+  app.mount('#app');
+}
+
+bootstrapSrKitApp();

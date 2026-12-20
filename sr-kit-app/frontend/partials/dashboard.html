@@ -1,0 +1,284 @@
+      <main v-if="currentView === 'dashboard'" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 flex-grow w-full space-y-5">
+
+        <section class="clinical-sheet px-5 py-4 sm:px-6 sm:py-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h2 class="fluid-h2 font-bold text-ink">Daftar &amp; Evaluasi Pasien</h2>
+              <p class="text-sm text-muted mt-0.5">
+                Masuk sebagai <span class="font-semibold text-ink">{{ currentUser?.name }}</span>. Pilih baris pasien untuk melihat tren ROM, mencatat evaluasi, atau mencetak QR.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                @click="loadPatients"
+                :disabled="isLoading"
+                class="clinical-btn px-4 bg-paper hover:bg-tint text-ink font-semibold text-sm border border-ctrlborder flex items-center gap-2 disabled:opacity-60"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10"/>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                </svg>
+                <span>{{ isLoading ? 'Menyinkronkan...' : 'Segarkan' }}</span>
+              </button>
+              <button
+                type="button"
+                @click="openAddPatientModal"
+                class="clinical-btn px-4 bg-brand hover:bg-brand-deep text-white font-semibold text-sm flex items-center gap-2"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Tambah Pasien</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3.5 border-t border-hairline grid grid-cols-2 sm:grid-cols-4 divide-x divide-hairline text-sm">
+            <div class="pr-4">
+              <span class="text-xs font-medium text-muted block">Total Pasien</span>
+              <span class="font-num text-xl font-bold text-ink">{{ totalPatientsCount }}</span>
+            </div>
+            <div class="px-4">
+              <span class="text-xs font-medium text-muted block">Profil Ringan</span>
+              <span class="font-num text-xl font-bold text-brand">{{ countRingan }}</span>
+            </div>
+            <div class="pr-4 sm:px-4">
+              <span class="text-xs font-medium text-muted block">Profil Sedang</span>
+              <span class="font-num text-xl font-bold text-ambermark">{{ countSedang }}</span>
+            </div>
+            <div class="pl-4">
+              <span class="text-xs font-medium text-muted block">Profil Berat</span>
+              <span class="font-num text-xl font-bold text-rosemark">{{ countBerat }}</span>
+            </div>
+          </div>
+        </section>
+
+        <div
+          v-if="dashboardError"
+          role="alert"
+          class="p-4 rounded-xl bg-rosemark-soft border border-rosemark text-rosemark-ink flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div>
+            <p class="font-bold text-sm">Gagal memuat daftar pasien</p>
+            <p class="text-sm mt-0.5">{{ dashboardError }}</p>
+          </div>
+          <button
+            type="button"
+            @click="loadPatients"
+            class="clinical-btn px-4 py-2 bg-rosemark text-white font-bold text-sm shrink-0"
+          >
+            Coba Lagi
+          </button>
+        </div>
+
+        <section class="clinical-sheet overflow-hidden">
+
+          <div class="p-4 sm:p-5 border-b border-hairline bg-canvas flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="relative w-full lg:w-80">
+              <label for="patient-search-input" class="sr-only">Cari nama, ID pasien, atau dokter penanggung jawab</label>
+              <input
+                id="patient-search-input"
+                type="text"
+                v-model="searchQuery"
+                placeholder="Cari nama, ID pasien, atau DPJP..."
+                class="w-full pl-3.5 pr-12 py-2.5 text-sm clinical-input"
+              />
+              <button
+                v-if="searchQuery"
+                type="button"
+                @click="searchQuery = ''"
+                aria-label="Hapus kata kunci pencarian"
+                class="absolute inset-y-0 right-0 min-w-[44px] flex items-center justify-center text-muted hover:text-ink text-xs font-bold"
+              >
+                Reset
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter kategori stroke">
+              <button
+                v-for="cat in ['Semua', 'Ringan', 'Sedang', 'Berat']"
+                :key="cat"
+                type="button"
+                @click="filterCategory = cat"
+                :class="[
+                  'clinical-chip-btn px-3.5 text-xs font-bold border',
+                  filterCategory === cat
+                    ? 'bg-brand text-white border-brand'
+                    : 'bg-paper text-ink border-ctrlborder hover:bg-tint'
+                ]"
+              >
+                {{ cat }}
+              </button>
+            </div>
+          </div>
+
+          <div v-if="isLoading && !patients.length" class="py-12 px-4 text-center">
+            <p class="text-sm font-bold text-ink">Memuat daftar pasien dari Google Sheets...</p>
+            <p class="text-xs text-muted mt-1">Mengambil biodata dan status rehabilitasi terbaru.</p>
+          </div>
+
+          <div v-else-if="!filteredPatients.length" class="py-12 px-4 text-center">
+            <p class="text-sm font-bold text-ink">Tidak ada pasien yang cocok dengan filter ini</p>
+            <p class="text-xs text-muted mt-1">
+              {{ searchQuery || filterCategory !== 'Semua'
+                ? 'Ubah kata kunci atau kembalikan filter kategori ke Semua.'
+                : 'Klik Tambah Pasien Baru untuk mendaftarkan pasien pertama.' }}
+            </p>
+            <button
+              v-if="searchQuery || filterCategory !== 'Semua'"
+              type="button"
+              @click="resetTableFilters"
+              class="mt-4 clinical-btn px-4 py-2 text-xs font-bold text-white bg-brand hover:bg-brand-deep"
+            >
+              Reset Filter Pencarian
+            </button>
+          </div>
+
+          <template v-else>
+            <div class="md:hidden divide-y divide-hairline">
+              <div v-for="patient in filteredPatients" :key="'mob-' + patient.id" class="p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-lg bg-brand-soft text-brand-deep border border-brand font-bold flex items-center justify-center text-xs shrink-0" aria-hidden="true">
+                      {{ getInitials(patient.name) }}
+                    </div>
+                    <div class="min-w-0">
+                      <p class="font-bold text-ink text-sm truncate">{{ patient.name }}</p>
+                      <p class="text-xs text-muted">{{ patient.age }} Tahun · {{ patient.gender }}</p>
+                    </div>
+                  </div>
+                  <span class="font-code text-xs font-semibold bg-tint px-2 py-1 rounded border border-hairline whitespace-nowrap shrink-0">
+                    {{ patient.id }}
+                  </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span :class="[
+                    'px-2.5 py-0.5 rounded font-bold',
+                    patient.strokeCategory === 'Ringan' ? 'bg-brand-soft text-brand-deep' :
+                    patient.strokeCategory === 'Sedang' ? 'bg-ambermark-soft text-ambermark-ink' :
+                    'bg-rosemark-soft text-rosemark-ink'
+                  ]">
+                    Stroke {{ patient.strokeCategory }}
+                  </span>
+                  <span class="px-2 py-0.5 rounded bg-tint text-ink font-semibold">
+                    {{ patient.exerciseStatus }}
+                  </span>
+                  <span class="font-num text-muted">Target {{ patient.targetRom }}%</span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                  <button
+                    type="button"
+                    @click="openPatientDetail(patient)"
+                    class="col-span-2 clinical-btn px-3 py-2 bg-brand hover:bg-brand-deep text-white text-xs font-bold"
+                  >
+                    Buka Detail & Grafik
+                  </button>
+                  <button
+                    type="button"
+                    @click="openQrModal(patient)"
+                    class="clinical-btn px-3 py-2 bg-paper hover:bg-tint text-brand-deep border border-ctrlborder text-xs font-bold"
+                  >
+                    QR Portal
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-canvas border-b border-hairline text-xs font-semibold text-muted uppercase tracking-wide">
+                    <th class="py-3 px-4">ID</th>
+                    <th class="py-3 px-4">Pasien</th>
+                    <th class="py-3 px-4">Profil Paten</th>
+                    <th class="py-3 px-4 text-right">Target ROM</th>
+                    <th class="py-3 px-4 hidden lg:table-cell">DPJP</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-hairline">
+                  <tr
+                    v-for="patient in filteredPatients"
+                    :key="patient.id"
+                    tabindex="0"
+                    role="button"
+                    :aria-label="'Buka detail latihan ' + patient.name"
+                    @click="openPatientDetail(patient)"
+                    @keydown.enter.prevent="openPatientDetail(patient)"
+                    @keydown.space.prevent="openPatientDetail(patient)"
+                    class="hover:bg-tint/70 cursor-pointer"
+                  >
+                    <td class="py-3.5 px-4 font-code text-xs font-semibold text-brand whitespace-nowrap">
+                      {{ patient.id }}
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <div>
+                        <p class="font-semibold text-ink leading-tight">{{ patient.name }}</p>
+                        <p class="text-xs text-muted mt-0.5">{{ patient.age }} thn · {{ patient.gender }}</p>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                      <span
+                        :class="[
+                          'inline-block px-2 py-0.5 rounded border text-xs font-semibold',
+                          patient.strokeCategory === 'Ringan' ? 'bg-brand-soft text-brand border-brand/30' :
+                          patient.strokeCategory === 'Sedang' ? 'bg-ambermark-soft text-ambermark border-ambermark/30' :
+                          'bg-rosemark-soft text-rosemark border-rosemark/30'
+                        ]"
+                      >
+                        {{ patient.strokeCategory }}<span v-if="getStrokeShortHint(patient.strokeCategory)" class="font-normal"> · {{ getStrokeShortHint(patient.strokeCategory) }}</span>
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-right font-num font-semibold text-ink whitespace-nowrap">
+                      {{ patient.targetRom }}%
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-muted hidden lg:table-cell">
+                      {{ patient.doctorInCharge }}
+                    </td>
+                    <td class="py-3.5 px-4 whitespace-nowrap">
+                      <span
+                        :class="[
+                          'inline-block px-2 py-0.5 rounded text-xs font-semibold',
+                          patient.exerciseStatus === 'Aktif' ? 'bg-emeraldmark-soft text-emeraldmark' : 'bg-tint text-muted'
+                        ]"
+                      >
+                        {{ patient.exerciseStatus }}
+                      </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-right whitespace-nowrap" @click.stop>
+                      <div class="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          @click="openPatientDetail(patient)"
+                          class="clinical-btn px-3.5 bg-brand hover:bg-brand-deep text-white text-xs font-semibold"
+                        >
+                          Detail
+                        </button>
+                        <button
+                          type="button"
+                          @click="openQrModal(patient)"
+                          :aria-label="'Tampilkan QR Code Portal untuk ' + patient.name"
+                          class="clinical-btn px-3.5 bg-paper hover:bg-tint text-brand border border-ctrlborder text-xs font-semibold"
+                        >
+                          QR
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <div class="px-5 py-3 bg-canvas border-t border-hairline flex items-center justify-between text-xs text-muted">
+            <span>Menampilkan {{ filteredPatients.length }} dari {{ patients.length }} pasien</span>
+            <span class="font-code">SR-Kit</span>
+          </div>
+        </section>
+
+      </main>

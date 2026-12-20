@@ -1,0 +1,189 @@
+    <!-- A4 print document. Hidden on screen, replaces the viewport when printing. -->
+    <section id="print-report" class="print-report" aria-label="Laporan evaluasi rehabilitasi pasien untuk dicetak">
+
+      <div class="rp-head">
+        <div class="rp-head-id">
+          <span class="rp-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M2 13h4l2.5-6 4 11 2.5-5H22" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <div>
+            <p class="rp-org">SR-KIT · Stroke Rehabilitation Kit</p>
+            <p class="rp-org-sub">Unit Rehabilitasi Medik</p>
+          </div>
+        </div>
+        <table class="rp-meta">
+          <tr><th>No. Laporan</th><td>{{ printDocNumber }}</td></tr>
+          <tr><th>Tanggal Cetak</th><td>{{ printGeneratedAt }}</td></tr>
+          <tr><th>Dicetak Oleh</th><td>{{ currentUser?.name }}</td></tr>
+        </table>
+      </div>
+
+      <hr class="rp-rule">
+
+      <div class="rp-title">
+        <h1>Laporan Evaluasi Rehabilitasi Pasien</h1>
+        <p>Rekap sesi latihan berbasis alat SR-KIT (Watch dan Station Wearable)</p>
+      </div>
+
+      <h2 class="rp-h2">A. Identitas Pasien</h2>
+      <table class="rp-table rp-kv">
+        <tbody>
+          <tr>
+            <th>ID Pasien</th><td class="rp-mono">{{ selectedPatient?.id }}</td>
+            <th>Nama</th><td class="rp-strong">{{ selectedPatient?.name }}</td>
+          </tr>
+          <tr>
+            <th>Umur</th><td class="rp-mono">{{ selectedPatient?.age }} tahun</td>
+            <th>Jenis Kelamin</th><td>{{ selectedPatient?.gender }}</td>
+          </tr>
+          <tr>
+            <th>Kategori Stroke</th><td>Stroke {{ selectedPatient?.strokeCategory }}</td>
+            <th>Target ROM</th><td class="rp-mono">{{ selectedPatient?.targetRom }}%</td>
+          </tr>
+          <tr>
+            <th>DPJP</th><td>{{ selectedPatient?.doctorInCharge }}</td>
+            <th>Status Latihan</th><td>{{ selectedPatient?.exerciseStatus }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="rp-h2">B. Ringkasan Klinis</h2>
+      <table class="rp-table rp-kv">
+        <tbody>
+          <tr>
+            <th>Total Sesi</th><td class="rp-mono">{{ orderedDailyLogs.length }} sesi</td>
+            <th>Total Durasi</th><td class="rp-mono">{{ totalMinutesTrained }} menit</td>
+          </tr>
+          <tr>
+            <th>ROM Rata-rata</th><td class="rp-mono">{{ averageRom }}%</td>
+            <th>Target ROM</th><td class="rp-mono">{{ selectedPatient?.targetRom || 85 }}%</td>
+          </tr>
+          <tr>
+            <th>Selisih Target</th><td class="rp-mono">{{ printTargetDelta }}</td>
+            <th>Sesi Terakhir</th><td class="rp-mono">{{ printLastSessionDate }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 class="rp-h2">C. Target Wajib Harian 5 Gerakan ({{ formatFullDate(dailyTargetSummary.dateIso) }} · {{ dailyTargetSummary.statusBadgeText }})</h2>
+      <table class="rp-table rp-axes">
+        <colgroup>
+          <col>
+          <col style="width:26mm">
+          <col style="width:26mm">
+          <col style="width:40mm">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Sumbu Gerak</th>
+            <th class="rp-th-num">Repetisi / Target</th>
+            <th class="rp-th-num">Porsi Hari Ini</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="axis in printMovementRows" :key="'print-axis-' + axis.key">
+            <td>{{ axis.label }}</td>
+            <td class="num">{{ axis.reps }} / {{ axis.target }}</td>
+            <td class="num">{{ axis.share }}%</td>
+            <td class="rp-status">{{ axis.status }}</td>
+          </tr>
+          <tr v-if="!printMovementRows.length">
+            <td colspan="4" class="rp-empty">Belum ada sesi alat yang tercatat pada sistem.</td>
+          </tr>
+        </tbody>
+        <tfoot v-if="printMovementRows.length">
+          <tr>
+            <td>Total Repetisi</td>
+            <td class="num">{{ printTotalReps }} / 50</td>
+            <td class="num">{{ dailyTargetSummary.compliancePct }}%</td>
+            <td class="rp-status">{{ dailyTargetSummary.fulfilled ? 'Terpenuhi' : dailyTargetSummary.completedAxes + '/5 Terpenuhi' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+      <p v-if="dailyTargetSummary.sessionCount > 0" class="rp-note">
+        Tanggal {{ formatFullDate(dailyTargetSummary.dateIso) }} ({{ dailyTargetSummary.sessionCount }} sesi alat · Profil Paten: {{ activeStrokeProfileInfo.label }} [{{ activeStrokeProfileInfo.shortSpec }}]):
+        ROM puncak {{ dailyTargetSummary.peakRomDeg || '-' }} derajat,
+        rata-rata ROM {{ dailyTargetSummary.avgRomPct }}%,
+        kepatuhan target harian {{ dailyTargetSummary.compliancePct }}%,
+        baterai Watch {{ dailyTargetSummary.lastBattery !== null ? dailyTargetSummary.lastBattery + '%' : 'tidak terbaca' }}.
+      </p>
+
+      <h2 class="rp-h2">D. Riwayat Sesi Latihan</h2>
+      <table class="rp-table rp-history">
+        <colgroup>
+          <col style="width:8mm">
+          <col style="width:26mm">
+          <col style="width:14mm">
+          <col style="width:14mm">
+          <col style="width:12mm">
+          <col style="width:9mm">
+          <col style="width:9mm">
+          <col style="width:10mm">
+          <col style="width:10mm">
+          <col style="width:9mm">
+          <col style="width:14mm">
+          <col>
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="rp-th-num">No</th>
+            <th>Tanggal &amp; Jam</th>
+            <th>Sesi</th>
+            <th class="rp-th-num">Durasi (mnt)</th>
+            <th class="rp-th-num">ROM (%)</th>
+            <th class="rp-th-num" title="Fleksi">F</th>
+            <th class="rp-th-num" title="Ekstensi">E</th>
+            <th class="rp-th-num" title="Abduksi">Ab</th>
+            <th class="rp-th-num" title="Aduksi">Ad</th>
+            <th class="rp-th-num" title="Rotasi">R</th>
+            <th class="rp-th-num">Baterai</th>
+            <th>Dicatat Oleh</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in printSessionRows" :key="'print-row-' + row.id">
+            <td class="num">{{ row.no }}</td>
+            <td>{{ row.date }}<span v-if="row.time" class="rp-sub">{{ row.time }}</span></td>
+            <td>{{ row.session }}</td>
+            <td class="num">{{ row.duration }}</td>
+            <td class="num">{{ row.rom }}</td>
+            <td class="num">{{ row.f }}</td>
+            <td class="num">{{ row.e }}</td>
+            <td class="num">{{ row.ab }}</td>
+            <td class="num">{{ row.ad }}</td>
+            <td class="num">{{ row.r }}</td>
+            <td class="num">{{ row.battery }}</td>
+            <td>{{ row.recordedBy }}</td>
+          </tr>
+          <tr v-if="!printSessionRows.length">
+            <td colspan="12" class="rp-empty">Belum ada sesi latihan tercatat untuk pasien ini.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="rp-note">
+        F Fleksi, E Ekstensi, Ab Abduksi, Ad Aduksi, R Rotasi. Tanda "-" berarti data tidak dikirim perangkat.
+        Diurutkan dari sesi terbaru.
+      </p>
+
+      <div class="rp-sign">
+        <div>
+          <p>Diperiksa oleh,</p>
+          <p class="rp-sign-name">{{ selectedPatient?.doctorInCharge }}</p>
+          <p>Dokter Penanggung Jawab</p>
+        </div>
+        <div>
+          <p>Dicetak oleh,</p>
+          <p class="rp-sign-name">{{ currentUser?.name }}</p>
+          <p>{{ currentUser?.role }}</p>
+        </div>
+      </div>
+
+      <div class="rp-foot">
+        <span>SR-KIT · Laporan Evaluasi Rehabilitasi</span>
+        <span>{{ printDocNumber }} · {{ printGeneratedAt }}</span>
+      </div>
+
+    </section>

@@ -1,0 +1,200 @@
+    <main v-if="currentView === 'login'" class="min-h-screen bg-canvas flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-4xl clinical-sheet overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+
+        <aside class="lg:col-span-5 bg-brand text-white p-6 sm:p-8 flex flex-col justify-between gap-8 on-dark">
+          <div class="space-y-6">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-md bg-paper flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                  <path d="M2 13h4l2.5-6 4 11 2.5-5H22" stroke="#0B3B60" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div>
+                <p class="text-sm font-bold tracking-tight text-white">SR Kit</p>
+                <p class="text-xs text-white/75">Rehabilitasi Medik</p>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <h1 class="fluid-h1 font-bold text-white">Portal Monitoring Rehabilitasi Stroke</h1>
+              <p class="text-sm text-white/80 leading-relaxed">
+                Akses riwayat latihan 5 sumbu gerak, capaian sudut ROM, dan evaluasi klinis dari perangkat Watch serta Station Wearable.
+              </p>
+            </div>
+
+            <ol class="space-y-3 pt-4 border-t border-white/20 text-sm text-white/90">
+              <li class="flex items-start gap-3">
+                <span class="font-code text-xs font-semibold text-white/75 mt-0.5 shrink-0">01</span>
+                <span>Watch merekam gerakan lengan dan memvalidasi ambang profil stroke.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="font-code text-xs font-semibold text-white/75 mt-0.5 shrink-0">02</span>
+                <span>Station merangkum repetisi sesi dan mengirim data ke database.</span>
+              </li>
+              <li class="flex items-start gap-3">
+                <span class="font-code text-xs font-semibold text-white/75 mt-0.5 shrink-0">03</span>
+                <span>Pasien memantau target 5 × 10 harian; perawat dan dokter mengevaluasi tren ROM.</span>
+              </li>
+            </ol>
+          </div>
+
+          <div class="pt-4 border-t border-white/20 text-xs text-white/75 flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-2 font-medium text-white">
+              <span :class="['w-2 h-2 rounded-full shrink-0', isLiveApi ? 'bg-emerald-300' : 'bg-amber-300']"></span>
+              <span>{{ isLiveApi ? 'Google Sheets Live' : 'Mode Demo Lokal' }}</span>
+            </span>
+            <span class="font-code">v3.0</span>
+          </div>
+        </aside>
+
+        <section class="lg:col-span-7 bg-paper p-6 sm:p-8 flex flex-col justify-center">
+          <div class="max-w-sm w-full mx-auto">
+            <div class="mb-5">
+              <h2 class="text-xl font-bold text-ink tracking-tight">Masuk ke Portal</h2>
+              <p class="text-sm text-muted mt-1">Pilih jenis akun untuk melanjutkan.</p>
+            </div>
+
+            <div v-if="qrTargetPatientId" class="mb-5 p-3.5 rounded-md bg-brand-soft border border-brand/30 text-sm text-brand">
+              <p class="font-semibold">Akses QR Station Wearable</p>
+              <p class="mt-0.5 text-xs">
+                ID Pasien: <span class="font-code font-semibold">{{ qrTargetPatientId }}</span>. Masukkan PIN untuk membuka riwayat latihan.
+              </p>
+            </div>
+
+            <div class="flex border-b border-hairline mb-5" role="tablist" aria-label="Pilih tipe akun login">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="loginRoleTab === 'pasien'"
+                @click="switchLoginRoleTab('pasien')"
+                :class="[
+                  'flex-1 tab-underline px-3 text-sm font-semibold text-center',
+                  loginRoleTab === 'pasien' ? 'tab-underline-active' : 'text-muted hover:text-ink'
+                ]"
+              >
+                Pasien
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="loginRoleTab === 'medis'"
+                @click="switchLoginRoleTab('medis')"
+                :class="[
+                  'flex-1 tab-underline px-3 text-sm font-semibold text-center',
+                  loginRoleTab === 'medis' ? 'tab-underline-active' : 'text-muted hover:text-ink'
+                ]"
+              >
+                Tenaga Medis
+              </button>
+            </div>
+
+            <form @submit.prevent="handleLogin" class="space-y-4">
+              <div>
+                <label for="login-identifier" class="block text-sm font-semibold text-ink mb-1.5">
+                  {{ loginRoleTab === 'pasien' ? 'ID Pasien atau Email' : 'Email Tenaga Medis' }}
+                </label>
+                <input
+                  id="login-identifier"
+                  type="text"
+                  v-model="loginForm.identifier"
+                  @input="loginError = ''"
+                  :placeholder="loginRoleTab === 'pasien' ? 'PST-001 atau email pasien' : 'perawat@srkit.med'"
+                  autocomplete="username"
+                  required
+                  class="w-full px-3.5 py-2.5 text-sm clinical-input"
+                />
+              </div>
+
+              <div>
+                <label for="login-password" class="block text-sm font-semibold text-ink mb-1.5">
+                  {{ loginRoleTab === 'pasien' ? 'PIN / Kata Sandi' : 'Kata Sandi' }}
+                </label>
+                <div class="relative">
+                  <input
+                    id="login-password"
+                    :type="showLoginPassword ? 'text' : 'password'"
+                    v-model="loginForm.password"
+                    @input="loginError = ''"
+                    placeholder="Masukkan kata sandi"
+                    autocomplete="current-password"
+                    required
+                    class="w-full pl-3.5 pr-16 py-2.5 text-sm clinical-input"
+                  />
+                  <button
+                    type="button"
+                    @click="showLoginPassword = !showLoginPassword"
+                    :aria-label="showLoginPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
+                    class="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-brand hover:text-brand-deep"
+                  >
+                    {{ showLoginPassword ? 'Tutup' : 'Lihat' }}
+                  </button>
+                </div>
+                <p class="text-xs text-muted mt-1.5">
+                  {{ loginRoleTab === 'pasien'
+                    ? 'Hanya menampilkan data pemulihan pribadi pasien yang bersangkutan.'
+                    : 'Akses daftar pasien, catatan evaluasi klinis, dan cetak QR portal.' }}
+                </p>
+              </div>
+
+              <div
+                v-if="loginError"
+                role="alert"
+                class="p-3 rounded-md bg-rosemark-soft border border-rosemark/40 text-sm text-rosemark-ink font-medium"
+              >
+                {{ loginError }}
+              </div>
+
+              <button
+                type="submit"
+                :disabled="isLoading"
+                class="w-full clinical-btn px-4 py-3 bg-brand hover:bg-brand-deep text-white font-semibold text-sm disabled:opacity-60"
+              >
+                <span v-if="isLoading">Memverifikasi...</span>
+                <span v-else>{{ loginRoleTab === 'pasien' ? 'Masuk Portal Pasien' : 'Masuk Konsol Medis' }}</span>
+              </button>
+            </form>
+
+            <template v-if="!isLiveApi">
+              <div class="mt-5 pt-4 border-t border-hairline space-y-2.5">
+                <p class="text-xs font-semibold text-muted">Akses Cepat Demo Lokal</p>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    @click="quickLogin('pasien')"
+                    class="clinical-btn px-2 py-2 bg-tint hover:bg-brand-soft text-brand text-xs font-semibold border border-hairline"
+                  >
+                    Pasien
+                  </button>
+                  <button
+                    type="button"
+                    @click="quickLogin('perawat')"
+                    class="clinical-btn px-2 py-2 bg-paper hover:bg-tint text-ink text-xs font-semibold border border-ctrlborder"
+                  >
+                    Perawat
+                  </button>
+                  <button
+                    type="button"
+                    @click="quickLogin('dokter')"
+                    class="clinical-btn px-2 py-2 bg-paper hover:bg-tint text-ink text-xs font-semibold border border-ctrlborder"
+                  >
+                    Dokter
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <div class="mt-5 pt-4 border-t border-hairline flex items-center justify-between gap-2 text-xs text-muted">
+              <span>Sumber data tersimpan di browser/API</span>
+              <button
+                type="button"
+                @click="openConfigModal"
+                class="clinical-btn px-2 text-xs font-semibold text-brand hover:underline text-right"
+              >
+                Pengaturan API
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>

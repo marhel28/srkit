@@ -102,6 +102,8 @@ const app = createApp({
     const searchQuery = ref('');
     const filterCategory = ref('Semua');
     const chartRange = ref('7');
+    const isChartSwitching = ref(false);
+    let chartSwitchTimer = null;
     const visibleLogLimit = ref(10);
 
     const todayWibIso = getTodayWibIso();
@@ -240,9 +242,20 @@ const app = createApp({
     }
 
     const chartSummary = computed(() => {
+      const totalCount = dailyLogs.value.length;
       const logs = getDisplayedChartLogs();
       if (!logs.length) {
-        return { hasData: false, count: 0, latest: 0, peak: 0, delta: null, deltaText: '' };
+        return {
+          hasData: false,
+          count: 0,
+          shownCount: 0,
+          totalCount,
+          allShownForRange: false,
+          latest: 0,
+          peak: 0,
+          delta: null,
+          deltaText: ''
+        };
       }
       const roms = logs.map(l => Number(l.romPercentage) || 0);
       const latest = roms[roms.length - 1];
@@ -250,7 +263,18 @@ const app = createApp({
       const peak = Math.max(...roms);
       const delta = logs.length > 1 ? latest - first : null;
       const deltaText = delta === null ? '' : (delta > 0 ? `+${delta}%` : `${delta}%`);
-      return { hasData: true, count: logs.length, latest, peak, delta, deltaText };
+      const allShownForRange = chartRange.value !== 'all' && totalCount <= Number(chartRange.value);
+      return {
+        hasData: true,
+        count: logs.length,
+        shownCount: logs.length,
+        totalCount,
+        allShownForRange,
+        latest,
+        peak,
+        delta,
+        deltaText
+      };
     });
 
     function renderExerciseChart(canvasId = 'exerciseChartCanvas') {
@@ -549,9 +573,17 @@ const app = createApp({
     }
 
     function setChartRange(range) {
+      if (chartRange.value === range) return;
       chartRange.value = range;
+      isChartSwitching.value = true;
+      clearTimeout(chartSwitchTimer);
       const targetCanvas = isPatientRole.value ? 'patientPortalChartCanvas' : 'exerciseChartCanvas';
-      nextTick(() => renderExerciseChart(targetCanvas));
+      nextTick(() => {
+        renderExerciseChart(targetCanvas);
+        chartSwitchTimer = setTimeout(() => {
+          isChartSwitching.value = false;
+        }, 120);
+      });
     }
 
     function buildPortalUrl(patientId) {
@@ -1103,6 +1135,10 @@ const app = createApp({
     }
 
     async function openPatientDetail(patient) {
+      if (!selectedPatient.value || String(selectedPatient.value.id) !== String(patient.id)) {
+        dailyLogs.value = [];
+        destroyChart();
+      }
       selectedPatient.value = patient;
       visibleLogLimit.value = 10;
       selectedDailyDate.value = getTodayWibIso();
@@ -1570,6 +1606,7 @@ const app = createApp({
       window.removeEventListener('keydown', handleGlobalKeydown);
       window.removeEventListener('resize', handleChartResize);
       clearTimeout(chartResizeTimer);
+      clearTimeout(chartSwitchTimer);
       clearRefreshTimer();
       destroyChart();
     });
@@ -1597,6 +1634,7 @@ const app = createApp({
       displayedDailyLogs,
       visibleLogLimit,
       chartRange,
+      isChartSwitching,
       isPatientModalOpen,
       modalActiveTab,
       isAddPatientModalOpen,

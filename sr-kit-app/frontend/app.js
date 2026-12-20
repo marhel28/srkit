@@ -353,8 +353,8 @@ const app = createApp({
           romMeta.data.forEach((pt, idx) => {
             const val = romData[idx];
             if (val === undefined || val === null) return;
-            const nearTarget = Math.abs(val - targetRom) <= 7 && val <= targetRom;
-            const ly = nearTarget ? pt.y + 18 : Math.max(chartArea.top + 13, pt.y - 9);
+            const nearTarget = Math.abs(val - targetRom) <= 11 && val <= targetRom;
+            const ly = nearTarget ? pt.y + 12 : Math.max(chartArea.top + 13, pt.y - 9);
             if (nearTarget) c.textBaseline = 'top';
             else c.textBaseline = 'bottom';
             const label = `${val}%`;

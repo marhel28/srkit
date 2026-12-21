@@ -159,6 +159,11 @@ const app = createApp({
     let unsubMqtt = null;
     let lastNotifiedAssignKey = '';
     let lastRemoteTargetMin = 0;
+    const activeDeviceTodayDurMin = ref(0);
+    const activeDeviceTodayDateIso = ref('');
+    let activeDeviceTodayPatientId = '';
+    let lastLiveTimerState = 'IDLE';
+    let postDoneRefreshTimer = null;
 
     const editPatientForm = reactive({
       id: '',
@@ -844,9 +849,35 @@ const app = createApp({
       const compliancePct = Math.round((cappedTotal / (5 * DAILY_AXIS_TARGET)) * 100);
       const statusBadgeText = `${completedAxes}/5 Sumbu Terpenuhi`;
 
+      const isTodayIso = targetIso === getTodayWibIso();
+      const isDeviceOwner = Boolean(
+        activeDevicePatient.value &&
+        selectedPatient.value &&
+        String(activeDevicePatient.value.id) === String(selectedPatient.value.id)
+      );
+      const primaryDev = devices.value[0] || null;
+      const targetDurationMin = Math.max(5, Math.min(60, Number(
+        isDeviceOwner
+          ? (primaryDev?.defaultDurationMin || liveDevice.targetMin || customTimerMinutes.value || 20)
+          : (selectedPatient.value?.defaultDurationMin || 20)
+      ) || 20));
+      const isLiveActiveHere = Boolean(
+        isTodayIso &&
+        selectedPatient.value &&
+        String(liveDevice.timerPatientId) === String(selectedPatient.value.id) &&
+        (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED')
+      );
+      const liveSessionElapSec = isLiveActiveHere ? Math.max(0, Number(liveDevice.elapSec) || 0) : 0;
+      const durationSec = Math.round(totalDurationMin * 60) + liveSessionElapSec;
+      const durationMin = Math.floor(durationSec / 60);
+      const durationRemainingSec = Math.max(0, targetDurationMin * 60 - durationSec);
+      const durationRemainingMin = Math.ceil(durationRemainingSec / 60);
+      const durationPct = Math.min(100, Math.round((durationSec * 100) / (targetDurationMin * 60)));
+      const durationFulfilled = durationSec >= targetDurationMin * 60;
+
       return {
         dateIso: targetIso,
-        isToday: targetIso === getTodayWibIso(),
+        isToday: isTodayIso,
         targetPerAxis: DAILY_AXIS_TARGET,
         sessionCount,
         completedAxes,
@@ -855,6 +886,14 @@ const app = createApp({
         peakRomDeg,
         avgRomPct: sessionCount > 0 ? Math.round(romSum / sessionCount) : 0,
         totalDurationMin,
+        targetDurationMin,
+        durationSec,
+        durationMin,
+        durationRemainingSec,
+        durationRemainingMin,
+        durationPct,
+        durationFulfilled,
+        isLiveActiveHere,
         lastBattery,
         lastStrokeProfile,
         compliancePct,
@@ -1055,21 +1094,69 @@ const app = createApp({
       return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
     }
 
+    function sumTodayHardwareMinutes(logs, targetIso = getTodayWibIso()) {
+      let total = 0;
+      for (let i = 0; i < (logs || []).length; i++) {
+        const log = logs[i];
+        if (normalizeDateIso(log.date) !== targetIso) continue;
+        const hw = window.srKitApi.parseHardwareMetrics(log);
+        if (!hw.isHardware) continue;
+        total += Number(log.durationMinutes) || 0;
+      }
+      return total;
+    }
+
+    async function fetchActiveDeviceTodayDuration(patientId) {
+      const pid = String(patientId || '').trim();
+      if (!pid || !window.srKitApi || typeof window.srKitApi.getDailyLogs !== 'function') return;
+      activeDeviceTodayPatientId = pid;
+      const todayIso = getTodayWibIso();
+      try {
+        const logs = await window.srKitApi.getDailyLogs(pid);
+        if (activeDeviceTodayPatientId !== pid) return;
+        activeDeviceTodayDurMin.value = sumTodayHardwareMinutes(logs, todayIso);
+        activeDeviceTodayDateIso.value = todayIso;
+      } catch (e) {
+        // Offline-safe fallback
+      }
+    }
+
     const liveDurationProgress = computed(() => {
+      const primaryDev = devices.value[0] || null;
       const activeTarget = (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED' || liveDevice.timerState === 'DONE')
         ? (Number(liveDevice.targetMin) || Number(customTimerMinutes.value) || 20)
-        : (Number(customTimerMinutes.value) || Number(liveDevice.targetMin) || 20);
-      const targetMin = Math.max(1, activeTarget);
+        : (Number(customTimerMinutes.value) || Number(primaryDev?.defaultDurationMin) || Number(liveDevice.targetMin) || 20);
+      const targetMin = Math.max(5, Math.min(60, activeTarget));
       const totalSec = targetMin * 60;
-      let elapSec = 0;
-      if (liveDevice.timerState === 'DONE') {
-        elapSec = totalSec;
-      } else if (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED') {
-        const fromRem = Math.max(0, totalSec - Math.max(0, Number(liveDevice.remSec) || 0));
-        elapSec = Math.min(totalSec, Math.max(Number(liveDevice.elapSec) || 0, fromRem));
-      }
+      const activePid = activeDevicePatient.value ? String(activeDevicePatient.value.id) : '';
+      const viewingActiveToday = Boolean(
+        activePid &&
+        selectedPatient.value &&
+        String(selectedPatient.value.id) === activePid &&
+        isViewingTodayDaily.value
+      );
+      const dailyBaseMin = viewingActiveToday
+        ? (Number(dailyTargetSummary.value.totalDurationMin) || 0)
+        : (activeDeviceTodayDateIso.value === getTodayWibIso() && activeDeviceTodayPatientId === activePid
+          ? (Number(activeDeviceTodayDurMin.value) || 0)
+          : 0);
+      const sessionElapSec = (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED')
+        ? Math.max(0, Number(liveDevice.elapSec) || 0)
+        : 0;
+      const elapSec = Math.round(dailyBaseMin * 60) + sessionElapSec;
+      const remTodaySec = Math.max(0, totalSec - elapSec);
       const pct = Math.min(100, Math.round((elapSec * 100) / totalSec));
-      return { targetMin, totalSec, elapSec, pct };
+      const fulfilled = elapSec >= totalSec;
+      return {
+        targetMin,
+        totalSec,
+        dailyBaseMin: Math.round(dailyBaseMin),
+        sessionElapSec,
+        elapSec,
+        remTodaySec,
+        pct,
+        fulfilled
+      };
     });
 
     const activeDevicePatient = computed(() => {
@@ -1131,10 +1218,31 @@ const app = createApp({
         if (window.srKitMqtt) {
           if (!unsubMqtt) {
             unsubMqtt = window.srKitMqtt.subscribe((snap) => {
+              const prevState = lastLiveTimerState;
               Object.assign(liveDevice, snap);
+              lastLiveTimerState = snap.timerState || 'IDLE';
               if (snap.targetMin >= 5 && snap.targetMin <= 60 && snap.targetMin !== lastRemoteTargetMin) {
                 lastRemoteTargetMin = snap.targetMin;
                 customTimerMinutes.value = snap.targetMin;
+              }
+              if (snap.timerPatientId && snap.timerPatientId !== activeDeviceTodayPatientId) {
+                if (!selectedPatient.value || String(selectedPatient.value.id) !== String(snap.timerPatientId)) {
+                  fetchActiveDeviceTodayDuration(snap.timerPatientId);
+                } else {
+                  activeDeviceTodayPatientId = snap.timerPatientId;
+                }
+              }
+              if (snap.timerState === 'DONE' && (prevState === 'RUNNING' || prevState === 'PAUSED')) {
+                if (postDoneRefreshTimer) clearTimeout(postDoneRefreshTimer);
+                postDoneRefreshTimer = setTimeout(() => {
+                  if (activeDevicePatient.value && activeDevicePatient.value.id) {
+                    fetchActiveDeviceTodayDuration(activeDevicePatient.value.id);
+                  }
+                  if (selectedPatient.value && activeDevicePatient.value &&
+                      String(selectedPatient.value.id) === String(activeDevicePatient.value.id)) {
+                    refreshSelectedPatientLogs(true);
+                  }
+                }, 3500);
               }
               if (snap.pendingAssignStatus === 'accepted' || snap.pendingAssignStatus === 'rejected' || snap.pendingAssignStatus === 'timeout') {
                 const key = `${snap.pendingAssignSeq}-${snap.pendingAssignStatus}`;
@@ -1144,6 +1252,9 @@ const app = createApp({
                     showToast(snap.pendingAssignMessage || 'Pergantian pasien diterima di Station.', 'success', 4800);
                     const acceptedPid = snap.pendingAssignTargetId || selectedAssignPatientId.value;
                     selectedAssignPatientId.value = acceptedPid;
+                    if (acceptedPid) {
+                      fetchActiveDeviceTodayDuration(acceptedPid);
+                    }
                     if (!isPatientRole.value && acceptedPid && window.srKitApi.isLiveMode()) {
                       window.srKitApi.assignDevicePatient({
                         deviceId: liveDevice.deviceId || 'st-01',
@@ -1166,6 +1277,9 @@ const app = createApp({
         }
       } catch (e) {
         // Offline-safe fallback
+      }
+      if (!isPatientRole.value && activeDevicePatient.value && activeDevicePatient.value.id) {
+        fetchActiveDeviceTodayDuration(activeDevicePatient.value.id);
       }
     }
 
@@ -1305,6 +1419,14 @@ const app = createApp({
       devices.value = [];
       selectedAssignPatientId.value = '';
       lastNotifiedAssignKey = '';
+      activeDeviceTodayDurMin.value = 0;
+      activeDeviceTodayDateIso.value = '';
+      activeDeviceTodayPatientId = '';
+      lastLiveTimerState = 'IDLE';
+      if (postDoneRefreshTimer) {
+        clearTimeout(postDoneRefreshTimer);
+        postDoneRefreshTimer = null;
+      }
       currentUser.value = null;
       currentView.value = 'login';
       loginForm.password = '';
@@ -1334,6 +1456,12 @@ const app = createApp({
       portalError.value = '';
       try {
         dailyLogs.value = await window.srKitApi.getDailyLogs(patientId);
+        if (activeDevicePatient.value && String(activeDevicePatient.value.id) === String(patientId)) {
+          const todayIso = getTodayWibIso();
+          activeDeviceTodayDurMin.value = sumTodayHardwareMinutes(dailyLogs.value, todayIso);
+          activeDeviceTodayDateIso.value = todayIso;
+          activeDeviceTodayPatientId = String(patientId);
+        }
         nextTick(() => {
           renderExerciseChart(canvasId);
         });
@@ -1405,6 +1533,12 @@ const app = createApp({
       try {
         const logs = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
         dailyLogs.value = logs;
+        if (activeDevicePatient.value && String(activeDevicePatient.value.id) === String(selectedPatient.value.id)) {
+          const todayIso = getTodayWibIso();
+          activeDeviceTodayDurMin.value = sumTodayHardwareMinutes(logs, todayIso);
+          activeDeviceTodayDateIso.value = todayIso;
+          activeDeviceTodayPatientId = String(selectedPatient.value.id);
+        }
         nextTick(() => {
           renderExerciseChart(targetCanvas);
         });

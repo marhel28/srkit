@@ -14,6 +14,9 @@
                   <span class="font-mono tabular-nums text-xs px-2 py-0.5 rounded bg-tint text-brand border border-hairline font-semibold">
                     {{ selectedPatient?.id }}
                   </span>
+                  <span v-if="currentUser?.qrAccess" class="text-xs font-semibold px-2 py-0.5 rounded bg-emeraldmark-soft text-emeraldmark border border-emeraldmark/40">
+                    Akses QR · Lihat Saja
+                  </span>
                 </div>
                 <p class="text-sm text-muted mt-1 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2.5 gap-y-1">
                   <span class="inline-flex items-center gap-1.5"><i class="ph ph-user text-muted shrink-0" aria-hidden="true"></i><span>{{ selectedPatient?.age }} thn ({{ selectedPatient?.gender }})</span></span>

@@ -622,7 +622,7 @@ const app = createApp({
     function buildPortalUrl(patientId) {
       const origin = window.location.origin;
       const path = window.location.pathname === '/index.html' ? '/' : window.location.pathname;
-      return `${origin}${path}?p=${encodeURIComponent(patientId)}`;
+      return `${origin}${path}?p=${encodeURIComponent(patientId)}&qr=1`;
     }
 
     function rememberFocusAndMoveTo(dialogId) {
@@ -1121,9 +1121,16 @@ const app = createApp({
                   lastNotifiedAssignKey = key;
                   if (snap.pendingAssignStatus === 'accepted') {
                     showToast(snap.pendingAssignMessage || 'Pergantian pasien diterima di Station.', 'success', 4800);
-                    selectedAssignPatientId.value = snap.pendingAssignTargetId || selectedAssignPatientId.value;
-                    if (!isPatientRole.value) {
-                      window.srKitApi.getDevices().then((d) => { devices.value = d; }).catch(() => {});
+                    const acceptedPid = snap.pendingAssignTargetId || selectedAssignPatientId.value;
+                    selectedAssignPatientId.value = acceptedPid;
+                    if (!isPatientRole.value && acceptedPid && window.srKitApi.isLiveMode()) {
+                      window.srKitApi.assignDevicePatient({
+                        deviceId: liveDevice.deviceId || 'st-01',
+                        patientId: acceptedPid,
+                        defaultDurationMin: Math.min(60, Math.max(5, Number(customTimerMinutes.value) || 20))
+                      }).then((updatedDev) => {
+                        devices.value = [updatedDev];
+                      }).catch(() => {});
                     }
                   } else if (snap.pendingAssignStatus === 'rejected') {
                     showToast(snap.pendingAssignMessage || 'Pergantian pasien ditolak di Station.', 'warning', 4800);
@@ -1146,18 +1153,6 @@ const app = createApp({
       const dur = Math.min(60, Math.max(5, Number(durationMin) || 20));
       isAssigningDevice.value = true;
       try {
-        if (window.srKitApi.isLiveMode()) {
-          try {
-            const updatedDev = await window.srKitApi.assignDevicePatient({
-              deviceId: liveDevice.deviceId || 'st-01',
-              patientId: patient.id,
-              defaultDurationMin: dur
-            });
-            devices.value = [updatedDev];
-          } catch (saveErr) {
-            showToast(saveErr.message || 'Penugasan dikirim langsung ke Station.', 'warning', 4200);
-          }
-        }
         if (window.srKitMqtt && liveDevice.connected) {
           const seq = window.srKitMqtt.sendPatientAssign({
             patientId: patient.id,
@@ -1171,6 +1166,18 @@ const app = createApp({
             showToast(`Permintaan ganti ke ${patient.id} dikirim. Konfirmasi Terima / Tolak di layar Station.`, 'info', 5200);
           }
         } else {
+          if (window.srKitApi.isLiveMode()) {
+            try {
+              const updatedDev = await window.srKitApi.assignDevicePatient({
+                deviceId: liveDevice.deviceId || 'st-01',
+                patientId: patient.id,
+                defaultDurationMin: dur
+              });
+              devices.value = [updatedDev];
+            } catch (saveErr) {
+              showToast(saveErr.message || 'Gagal memperbarui penugasan alat.', 'warning', 4200);
+            }
+          }
           showToast('Alat belum terhubung daring. Pilih atau ganti pasien langsung di layar Station.', 'warning', 4500);
         }
       } finally {
@@ -1267,6 +1274,10 @@ const app = createApp({
       focusStack.length = 0;
 
       await window.srKitApi.logout();
+      if (window.location.search && window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      qrTargetPatientId.value = '';
       if (window.srKitMqtt) {
         window.srKitMqtt.disconnect();
       }
@@ -1808,13 +1819,38 @@ const app = createApp({
 
       const urlParams = new URLSearchParams(window.location.search);
       const qrParam = (urlParams.get('p') || urlParams.get('patient') || '').trim();
+      const savedUser = window.srKitApi.getCurrentUser();
+
       if (qrParam) {
         qrTargetPatientId.value = qrParam;
         loginRoleTab.value = 'pasien';
         loginForm.identifier = qrParam;
+
+        // Jika Perawat sudah login, buka detail pasien langsung; jika belum login / akun Pasien, auto-masuk tanpa password!
+        if (savedUser && String(savedUser.role || '').trim().toLowerCase() !== 'pasien') {
+          currentUser.value = savedUser;
+          await enterAuthenticatedView();
+          return;
+        }
+
+        isLoading.value = true;
+        try {
+          const qrRes = await window.srKitApi.qrLogin(qrParam);
+          if (qrRes && qrRes.success && qrRes.user) {
+            currentUser.value = qrRes.user;
+            showToast(`Membuka data latihan ${qrRes.user.name} (${qrRes.user.patientId}).`, 'success', 3600);
+            await enterAuthenticatedView();
+            return;
+          }
+          loginError.value = (qrRes && qrRes.message) || 'Tautan QR pasien tidak dapat dibuka.';
+        } catch (err) {
+          loginError.value = 'Gagal membuka portal dari QR Code. Periksa koneksi internet Anda.';
+        } finally {
+          isLoading.value = false;
+        }
+        return;
       }
 
-      const savedUser = window.srKitApi.getCurrentUser();
       if (savedUser) {
         currentUser.value = savedUser;
         await enterAuthenticatedView();

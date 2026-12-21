@@ -233,6 +233,46 @@ const api = {
     };
   },
 
+  async qrLogin(patientId) {
+    const pid = String(patientId || '').trim();
+    if (!pid) return { success: false, message: 'ID Pasien pada QR tidak valid.' };
+
+    if (this.isLiveMode()) {
+      const res = await this.request('qrPatientLogin', 'POST', { patientId: pid });
+      if (res && res.success && res.user) {
+        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(res.user));
+        return { success: true, user: res.user, isLive: true };
+      }
+      const rawErr = (res && (res.message || res.error)) || '';
+      if (/aksi tidak dikenali|unknown action/i.test(rawErr)) {
+        return {
+          success: false,
+          needsDeploy: true,
+          message: 'Akses langsung QR menunggu pembaruan layanan oleh administrator. Sementara silakan masuk memakai ID Pasien dan PIN.'
+        };
+      }
+      return {
+        success: false,
+        message: rawErr || `Pasien ${pid} tidak ditemukan.`
+      };
+    }
+
+    const pts = safeJsonParse(localStorage.getItem(STORAGE_KEYS.PATIENTS), DEFAULT_PATIENTS);
+    const matched = pts.find(p => String(p.id).toLowerCase() === pid.toLowerCase());
+    if (!matched) return { success: false, message: `Pasien ${pid} tidak ditemukan.` };
+    const qrUser = {
+      id: 'QR-' + matched.id,
+      name: matched.name,
+      email: '',
+      role: 'Pasien',
+      patientId: matched.id,
+      qrAccess: true,
+      sessionToken: 'demo-qr-' + Date.now()
+    };
+    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(qrUser));
+    return { success: true, user: qrUser, isMock: true };
+  },
+
   getCurrentUser() {
     const saved = localStorage.getItem(STORAGE_KEYS.USER);
     return safeJsonParse(saved, null);

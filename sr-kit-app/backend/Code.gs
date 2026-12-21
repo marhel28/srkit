@@ -85,6 +85,13 @@ function dispatchApiAction(action, params) {
       }
       return { success: false, message: 'ID/Email atau kata sandi salah.' };
 
+    case 'qrPatientLogin':
+      var qrUser = authenticateQrPatient(params.patientId || params.p || '');
+      if (qrUser) {
+        return { success: true, user: qrUser, message: 'Akses QR pasien berhasil.' };
+      }
+      return { success: false, message: 'Pasien tidak ditemukan.' };
+
     case 'logout':
       invalidateSessionToken(params.sessionToken);
       return { success: true, message: 'Logout berhasil.' };

@@ -270,6 +270,24 @@ function validateSessionToken(token) {
   }
 }
 
+function authenticateQrPatient(patientId) {
+  var pid = String(patientId || '').trim();
+  if (!pid) return null;
+  var patient = getPatientById(pid);
+  if (!patient) return null;
+  var userPayload = {
+    id: 'QR-' + String(patient.id),
+    name: String(patient.name || patient.id),
+    email: '',
+    role: 'Pasien',
+    avatar: '',
+    patientId: String(patient.id),
+    qrAccess: true
+  };
+  userPayload.sessionToken = createSessionToken(userPayload);
+  return userPayload;
+}
+
 function invalidateSessionToken(token) {
   if (!token) return;
   CacheService.getScriptCache().remove('srkit_sess_' + String(token).trim());

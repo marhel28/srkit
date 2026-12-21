@@ -751,6 +751,11 @@ const api = {
     if (!log) return { isHardware: false };
     const notes = String(log.notes || '');
     const profileMatch = notes.match(/Profil:(Berat|Sedang|Ringan)/i);
+    const targetDurMatch = notes.match(/Target:(\d+)m/i);
+    const targetDurationMin = targetDurMatch ? Number(targetDurMatch[1]) : (Number(log.targetDurationMin) || 0);
+    const durationPct = targetDurationMin > 0
+      ? Math.min(100, Math.round(((Number(log.durationMinutes) || 0) * 100) / targetDurationMin))
+      : null;
     const rawProfile = String(log.strokeProfile || (profileMatch ? profileMatch[1] : '') || '').trim();
     const strokeProfile = rawProfile
       ? (rawProfile.charAt(0).toUpperCase() + rawProfile.slice(1).toLowerCase())
@@ -773,6 +778,8 @@ const api = {
           ? Number(log.watchBattery)
           : null,
         strokeProfile,
+        targetDurationMin,
+        durationPct,
         source: log.source || 'SR-KIT Station'
       };
     }
@@ -795,6 +802,8 @@ const api = {
         rotasiReps: grab(/Rotasi:(\d+)/),
         watchBattery: batMatch ? Number(batMatch[1]) : null,
         strokeProfile,
+        targetDurationMin,
+        durationPct,
         source: log.source || 'SR-KIT Station'
       };
     }

@@ -969,12 +969,16 @@ const app = createApp({
         ].join('  ');
         const bat = hw.watchBattery !== null ? `Baterai ${hw.watchBattery}%` : '';
         const profileText = hw.strokeProfile ? `Profil ${hw.strokeProfile}` : '';
+        const durationText = hw.targetDurationMin > 0 && hw.durationPct !== null
+          ? `Durasi ${Number(log.durationMinutes) || 0}/${hw.targetDurationMin}m (${hw.durationPct}%)`
+          : '';
         return {
           isHardware: true,
           axesText: parts,
           peakText: `Puncak ${hw.peakRomDeg || 0}°`,
           complianceText: `Patuh ${hw.complianceScore}%`,
           profileText,
+          durationText,
           batteryText: bat
         };
       }
@@ -1050,6 +1054,23 @@ const app = createApp({
       const ss = s % 60;
       return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
     }
+
+    const liveDurationProgress = computed(() => {
+      const activeTarget = (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED' || liveDevice.timerState === 'DONE')
+        ? (Number(liveDevice.targetMin) || Number(customTimerMinutes.value) || 20)
+        : (Number(customTimerMinutes.value) || Number(liveDevice.targetMin) || 20);
+      const targetMin = Math.max(1, activeTarget);
+      const totalSec = targetMin * 60;
+      let elapSec = 0;
+      if (liveDevice.timerState === 'DONE') {
+        elapSec = totalSec;
+      } else if (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED') {
+        const fromRem = Math.max(0, totalSec - Math.max(0, Number(liveDevice.remSec) || 0));
+        elapSec = Math.min(totalSec, Math.max(Number(liveDevice.elapSec) || 0, fromRem));
+      }
+      const pct = Math.min(100, Math.round((elapSec * 100) / totalSec));
+      return { targetMin, totalSec, elapSec, pct };
+    });
 
     const activeDevicePatient = computed(() => {
       const primaryDevice = devices.value[0] || null;
@@ -1922,6 +1943,7 @@ const app = createApp({
       isAssigningDevice,
       assignToDeviceAfterAdd,
       liveDevice,
+      liveDurationProgress,
       activeDevicePatient,
       isAssignedPatient,
       formatTimerMMSS,

@@ -381,6 +381,7 @@
                           <p class="font-mono tabular-nums font-medium text-ink">{{ formatConciseSummary(log).axesText }}</p>
                           <p class="text-muted">
                             {{ formatConciseSummary(log).peakText }} · {{ formatConciseSummary(log).complianceText }}
+                            <template v-if="formatConciseSummary(log).durationText"> · {{ formatConciseSummary(log).durationText }}</template>
                             <template v-if="formatConciseSummary(log).profileText"> · {{ formatConciseSummary(log).profileText }}</template>
                             <template v-if="formatConciseSummary(log).batteryText"> · {{ formatConciseSummary(log).batteryText }}</template>
                           </p>
@@ -502,17 +503,33 @@
               </div>
 
               <div v-else class="space-y-4">
-                <div class="flex items-center justify-between p-4 rounded-lg bg-canvas border border-hairline">
-                  <div>
-                    <p class="text-xs text-muted">Status Timer</p>
-                    <p class="text-sm font-bold text-ink mt-0.5">
-                      {{ liveDevice.timerState === 'RUNNING' ? 'Sedang Berjalan' : liveDevice.timerState === 'PAUSED' ? 'Dijeda' : liveDevice.timerState === 'DONE' ? 'Selesai' : 'Siap Dimulai' }}
-                      · {{ liveDevice.sessionReps }} repetisi
-                    </p>
+                <div class="p-4 rounded-lg bg-canvas border border-hairline space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <p class="text-xs text-muted">Status Timer</p>
+                      <p class="text-sm font-bold text-ink mt-0.5">
+                        {{ liveDevice.timerState === 'RUNNING' ? 'Sedang Berjalan' : liveDevice.timerState === 'PAUSED' ? 'Dijeda' : liveDevice.timerState === 'DONE' ? 'Selesai' : 'Siap Dimulai' }}
+                        · {{ liveDevice.sessionReps }} repetisi
+                      </p>
+                    </div>
+                    <span class="font-mono tabular-nums text-2xl font-extrabold text-brand">
+                      {{ formatTimerMMSS(liveDevice.timerState === 'IDLE' ? (customTimerMinutes * 60) : liveDevice.remSec) }}
+                    </span>
                   </div>
-                  <span class="font-mono tabular-nums text-2xl font-extrabold text-brand">
-                    {{ formatTimerMMSS(liveDevice.timerState === 'IDLE' ? (customTimerMinutes * 60) : liveDevice.remSec) }}
-                  </span>
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between text-xs tabular-nums">
+                      <span class="text-muted">Terpenuhi dari target durasi</span>
+                      <span :class="['font-bold', liveDurationProgress.pct >= 100 ? 'text-emeraldmark' : 'text-brand']">
+                        {{ liveDurationProgress.pct }}% ({{ formatTimerMMSS(liveDurationProgress.elapSec) }} / {{ liveDurationProgress.targetMin }}:00)
+                      </span>
+                    </div>
+                    <div class="w-full h-2 rounded-sm bg-paper border border-hairline overflow-hidden" role="progressbar" :aria-valuenow="liveDurationProgress.pct" aria-valuemin="0" aria-valuemax="100">
+                      <div
+                        :class="['h-full transition-all duration-300', liveDurationProgress.pct >= 100 ? 'bg-emeraldmark' : liveDevice.timerState === 'PAUSED' ? 'bg-ambermark' : 'bg-brand']"
+                        :style="{ width: liveDurationProgress.pct + '%' }"
+                      ></div>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="grid grid-cols-5 gap-2">

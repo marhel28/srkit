@@ -209,6 +209,33 @@
                 </span>
               </div>
 
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs tabular-nums">
+                  <span class="text-muted">Target durasi terpenuhi</span>
+                  <span
+                    :class="[
+                      'font-bold',
+                      liveDurationProgress.pct >= 100 ? 'text-emeraldmark' :
+                      liveDevice.timerState === 'PAUSED' ? 'text-ambermark' :
+                      liveDevice.timerState === 'RUNNING' ? 'text-brand' : 'text-ink'
+                    ]"
+                  >
+                    {{ liveDurationProgress.pct }}% ({{ formatTimerMMSS(liveDurationProgress.elapSec) }} / {{ liveDurationProgress.targetMin }}:00)
+                  </span>
+                </div>
+                <div class="w-full h-2 rounded-sm bg-tint border border-hairline overflow-hidden" role="progressbar" :aria-valuenow="liveDurationProgress.pct" aria-valuemin="0" aria-valuemax="100" aria-label="Persentase target durasi latihan terpenuhi">
+                  <div
+                    :class="[
+                      'h-full transition-all duration-300',
+                      liveDurationProgress.pct >= 100 ? 'bg-emeraldmark' :
+                      liveDevice.timerState === 'PAUSED' ? 'bg-ambermark' :
+                      'bg-brand'
+                    ]"
+                    :style="{ width: liveDurationProgress.pct + '%' }"
+                  ></div>
+                </div>
+              </div>
+
               <div class="grid grid-cols-5 gap-2">
                 <button
                   v-for="m in [10, 15, 20, 30]"

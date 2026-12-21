@@ -167,6 +167,17 @@ function dispatchApiAction(action, params) {
         message: 'Durasi latihan alat diperbarui.'
       };
 
+    case 'updateMyTimer': {
+      var authTm = requireWebSession(params);
+      if (!authTm.ok) return authTm.errorResponse;
+      var tmRes = updateMyTimer(params, authTm.session);
+      return {
+        success: true,
+        data: tmRes,
+        message: 'Durasi timer latihan disimpan (' + tmRes.defaultDurationMin + ' menit).'
+      };
+    }
+
     // --- Endpoint Portal Web (Wajib sessionToken + RBAC) ---
     case 'getPatients': {
       var auth = requireWebSession(params);

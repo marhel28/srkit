@@ -53,8 +53,8 @@
       <table class="rp-table rp-kv">
         <tbody>
           <tr>
-            <th>Total Sesi</th><td class="rp-mono">{{ orderedDailyLogs.length }} sesi</td>
-            <th>Total Durasi</th><td class="rp-mono">{{ totalMinutesTrained }} menit</td>
+            <th>Latihan Hari Ini</th><td class="rp-mono">{{ dailyTargetSummary.durationMin }}/{{ dailyTargetSummary.targetDurationMin }} mnt ({{ dailyTargetSummary.durationPct }}%)</td>
+            <th>Gerakan Hari Ini</th><td class="rp-mono">{{ dailyTargetSummary.totalReps }}/50 ({{ dailyTargetSummary.compliancePct }}%)</td>
           </tr>
           <tr>
             <th>ROM Rata-rata</th><td class="rp-mono">{{ averageRom }}%</td>

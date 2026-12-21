@@ -236,14 +236,19 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-5 gap-2">
+              <p v-if="isTimerLocked" class="text-xs font-semibold text-ambermark-ink bg-ambermark-soft border border-ambermark/30 px-2.5 py-1.5 rounded inline-flex items-center gap-1.5">
+                <i class="ph ph-lock-simple text-sm" aria-hidden="true"></i>
+                <span>Durasi terkunci sampai timer aktif selesai.</span>
+              </p>
+              <div class="grid grid-cols-6 gap-2">
                 <button
-                  v-for="m in [10, 15, 20, 30]"
+                  v-for="m in [5, 10, 15, 20]"
                   :key="'preset-' + m"
                   type="button"
+                  :disabled="isTimerLocked || isSavingTimer"
                   @click="selectTimerPreset(m)"
                   :class="[
-                    'min-h-[44px] rounded-md text-xs font-bold border tabular-nums transition-colors',
+                    'min-h-[44px] rounded-md text-xs font-bold border tabular-nums transition-colors disabled:opacity-45 disabled:cursor-not-allowed',
                     Number(customTimerMinutes) === m
                       ? 'bg-brand text-white border-brand'
                       : 'bg-paper text-ink border-ctrlborder hover:bg-tint'
@@ -254,11 +259,20 @@
                 <input
                   type="number"
                   v-model.number="customTimerMinutes"
+                  :disabled="isTimerLocked || isSavingTimer"
                   min="5"
                   max="60"
                   aria-label="Durasi sesi kustom dalam menit"
-                  class="min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink text-xs font-bold tabular-nums text-center px-1 focus:border-brand focus:ring-1 focus:ring-brand"
+                  class="min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink text-xs font-bold tabular-nums text-center px-1 focus:border-brand focus:ring-1 focus:ring-brand disabled:opacity-45 disabled:bg-tint"
                 />
+                <button
+                  type="button"
+                  :disabled="isTimerLocked || isSavingTimer"
+                  @click="applyCustomTimerDuration"
+                  class="min-h-[44px] rounded-md bg-paper hover:bg-tint text-brand border border-ctrlborder text-xs font-bold disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  {{ isSavingTimer ? '...' : 'Atur' }}
+                </button>
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
@@ -290,7 +304,7 @@
                   class="min-h-[44px] flex-1 px-4 rounded-md bg-emeraldmark hover:opacity-90 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
                 >
                   <i class="ph ph-play text-sm" aria-hidden="true"></i>
-                  <span>Mulai {{ customTimerMinutes }} mnt</span>
+                  <span>{{ liveDevice.timerState === 'DONE' ? 'Mulai Lagi (' + customTimerMinutes + ' mnt)' : 'Mulai ' + customTimerMinutes + ' mnt' }}</span>
                 </button>
 
                 <button
@@ -311,7 +325,7 @@
                   <span>Selesai</span>
                 </button>
               </div>
-              <p class="text-xs text-muted">Sisa durasi harian otomatis berlanjut hingga target tercapai; sesi selesai otomatis disimpan ke riwayat pasien aktif dan Watch kembali ke mode jam.</p>
+              <p class="text-xs text-muted">Gerakan hanya direkam saat timer berjalan. Saat waktu habis (00:00), sesi otomatis tersimpan dan durasi dapat diubah/ditambah kembali.</p>
             </div>
           </div>
         </section>

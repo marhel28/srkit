@@ -15,13 +15,14 @@
     deviceId: DEFAULT_DEVICE_ID,
     topicPrefix: `srkit/${DEFAULT_DEVICE_ID}`,
     canControl: false,
+    canControlTimer: false,
     enabled: false,
     needsSetup: false,
     error: '',
     timerState: 'IDLE', // IDLE | RUNNING | PAUSED | DONE
     timerPatientId: '',
-    targetMin: 20,
-    remSec: 1200,
+    targetMin: 5,
+    remSec: 300,
     elapSec: 0,
     sessionReps: 0,
     activeEx: 0,
@@ -95,6 +96,7 @@
       state.enabled = false;
       state.needsSetup = !!(cfg && cfg.needsSetup);
       state.canControl = !!(cfg && cfg.canControl);
+      state.canControlTimer = !!(cfg && (cfg.canControlTimer || cfg.canControl));
       state.deviceId = (cfg && cfg.deviceId) || DEFAULT_DEVICE_ID;
       state.topicPrefix = (cfg && cfg.topicPrefix) || `srkit/${state.deviceId}`;
       state.error = '';
@@ -112,6 +114,7 @@
     state.enabled = true;
     state.needsSetup = false;
     state.canControl = !!cfg.canControl;
+    state.canControlTimer = !!(cfg.canControlTimer || cfg.canControl);
     state.deviceId = cfg.deviceId || DEFAULT_DEVICE_ID;
     state.topicPrefix = cfg.topicPrefix || `srkit/${state.deviceId}`;
     state.connecting = true;
@@ -144,6 +147,8 @@
       const subs = [t.status, t.timerState];
       if (state.canControl) {
         subs.push(t.assignAck, t.timerAck);
+      } else if (state.canControlTimer) {
+        subs.push(t.timerAck);
       }
       client.subscribe(subs, { qos: 1 });
       emit();
@@ -226,8 +231,8 @@
     return true;
   }
 
-  function sendTimerCommand(cmd, patientId, minutes = 20) {
-    if (!state.canControl || !client || !state.connected) return null;
+  function sendTimerCommand(cmd, patientId, minutes = 5) {
+    if ((!state.canControl && !state.canControlTimer) || !client || !state.connected) return null;
     const t = topics(state.topicPrefix);
     const seq = nextSeq();
     const payload = {
@@ -250,7 +255,7 @@
       name: String(info.name || '').slice(0, 19),
       stroke: Math.max(0, Math.min(2, Number(info.strokeProfile) ?? 1)),
       targetRom: Math.max(10, Math.min(100, Number(info.targetRom) || 85)),
-      targetMin: Math.max(5, Math.min(60, Number(info.defaultDurationMin) || 20)),
+      targetMin: Math.max(5, Math.min(60, Number(info.defaultDurationMin) || 5)),
       by: String(info.assignedBy || 'Perawat').slice(0, 24)
     };
     clearAssignTimer();

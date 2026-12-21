@@ -109,7 +109,7 @@ const app = createApp({
     const todayWibIso = getTodayWibIso();
     const logForm = reactive({
       date: todayWibIso,
-      durationMinutes: 20,
+      durationMinutes: 5,
       romPercentage: 75,
       session: 'Pagi',
       notes: ''
@@ -123,14 +123,15 @@ const app = createApp({
       doctorInCharge: 'dr. Farhan Malik, Sp.S',
       exerciseStatus: 'Aktif',
       targetRom: 85,
-      defaultDurationMin: 20,
+      defaultDurationMin: 5,
       patientPin: '123456'
     });
 
     const devices = ref([]);
     const selectedAssignPatientId = ref('');
-    const customTimerMinutes = ref(20);
+    const customTimerMinutes = ref(5);
     const isAssigningDevice = ref(false);
+    const isSavingTimer = ref(false);
     const assignToDeviceAfterAdd = ref(false);
     const liveDevice = reactive({
       connected: false,
@@ -141,12 +142,13 @@ const app = createApp({
       wifiOnline: false,
       deviceId: 'st-01',
       canControl: false,
+      canControlTimer: false,
       enabled: false,
       needsSetup: false,
       timerState: 'IDLE',
       timerPatientId: '',
-      targetMin: 20,
-      remSec: 1200,
+      targetMin: 5,
+      remSec: 300,
       elapSec: 0,
       sessionReps: 0,
       activeEx: 0,
@@ -858,9 +860,9 @@ const app = createApp({
       const primaryDev = devices.value[0] || null;
       const targetDurationMin = Math.max(5, Math.min(60, Number(
         isDeviceOwner
-          ? (primaryDev?.defaultDurationMin || liveDevice.targetMin || customTimerMinutes.value || 20)
-          : (selectedPatient.value?.defaultDurationMin || 20)
-      ) || 20));
+          ? (primaryDev?.defaultDurationMin || liveDevice.targetMin || customTimerMinutes.value || 5)
+          : (selectedPatient.value?.defaultDurationMin || customTimerMinutes.value || 5)
+      ) || 5));
       const isLiveActiveHere = Boolean(
         isTodayIso &&
         selectedPatient.value &&
@@ -1010,12 +1012,20 @@ const app = createApp({
         const profileText = hw.strokeProfile ? `Profil ${hw.strokeProfile}` : '';
         const durationText = hw.targetDurationMin > 0 && hw.durationPct !== null
           ? `Durasi ${Number(log.durationMinutes) || 0}/${hw.targetDurationMin}m (${hw.durationPct}%)`
-          : '';
+          : `Durasi ${Number(log.durationMinutes) || 0} mnt`;
+        const sessionRepsTotal = (Number(hw.fleksiReps) || 0) + (Number(hw.ekstensiReps) || 0) +
+          (Number(hw.abduksiReps) || 0) + (Number(hw.aduksiReps) || 0) + (Number(hw.rotasiReps) || 0);
+        const sessionCapped = Math.min(Number(hw.fleksiReps) || 0, DAILY_AXIS_TARGET) +
+          Math.min(Number(hw.ekstensiReps) || 0, DAILY_AXIS_TARGET) +
+          Math.min(Number(hw.abduksiReps) || 0, DAILY_AXIS_TARGET) +
+          Math.min(Number(hw.aduksiReps) || 0, DAILY_AXIS_TARGET) +
+          Math.min(Number(hw.rotasiReps) || 0, DAILY_AXIS_TARGET);
+        const movePct = Math.round((sessionCapped * 100) / (5 * DAILY_AXIS_TARGET));
         return {
           isHardware: true,
           axesText: parts,
           peakText: `Puncak ${hw.peakRomDeg || 0}°`,
-          complianceText: `Patuh ${hw.complianceScore}%`,
+          complianceText: `Target ${sessionRepsTotal}/50 (${movePct}%)`,
           profileText,
           durationText,
           batteryText: bat
@@ -1124,8 +1134,8 @@ const app = createApp({
     const liveDurationProgress = computed(() => {
       const primaryDev = devices.value[0] || null;
       const activeTarget = (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED' || liveDevice.timerState === 'DONE')
-        ? (Number(liveDevice.targetMin) || Number(customTimerMinutes.value) || 20)
-        : (Number(customTimerMinutes.value) || Number(primaryDev?.defaultDurationMin) || Number(liveDevice.targetMin) || 20);
+        ? (Number(liveDevice.targetMin) || Number(customTimerMinutes.value) || 5)
+        : (Number(customTimerMinutes.value) || Number(primaryDev?.defaultDurationMin) || Number(liveDevice.targetMin) || 5);
       const targetMin = Math.max(5, Math.min(60, activeTarget));
       const totalSec = targetMin * 60;
       const activePid = activeDevicePatient.value ? String(activeDevicePatient.value.id) : '';
@@ -1182,11 +1192,59 @@ const app = createApp({
       return String(patient.id) === String(activeDevicePatient.value.id);
     }
 
-    function selectTimerPreset(min) {
-      customTimerMinutes.value = Math.min(60, Math.max(5, Number(min) || 20));
-      if (liveDevice.connected && liveDevice.deviceOnline && liveDevice.timerState === 'IDLE') {
-        sendDeviceTimerCmd('SET_DURATION', customTimerMinutes.value);
+    const isTimerLocked = computed(() => (
+      liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED'
+    ));
+
+    const isPatientAssignedToStation = computed(() => {
+      if (!selectedPatient.value || !liveDevice.timerPatientId) return true;
+      return String(liveDevice.timerPatientId) === String(selectedPatient.value.id);
+    });
+
+    async function persistTimerDuration(dur, targetPid = '') {
+      isSavingTimer.value = true;
+      try {
+        const res = await window.srKitApi.updateMyTimer(dur, targetPid);
+        if (selectedPatient.value && String(selectedPatient.value.id) === String(targetPid || selectedPatient.value.id)) {
+          selectedPatient.value.defaultDurationMin = dur;
+        }
+        if (devices.value.length && (!targetPid || String(devices.value[0].assignedPatientId) === String(targetPid))) {
+          devices.value[0].defaultDurationMin = dur;
+        }
+        return res;
+      } catch (e) {
+        if (e && e.authRequired) {
+          await handleLogout(true);
+          return null;
+        }
+        showToast((e && e.message) || 'Gagal menyimpan durasi timer.', 'warning', 3200);
+        return null;
+      } finally {
+        isSavingTimer.value = false;
       }
+    }
+
+    async function selectTimerPreset(min) {
+      if (isTimerLocked.value) {
+        showToast('Selesaikan timer yang sedang berjalan terlebih dahulu untuk mengganti durasi.', 'warning', 3600);
+        return;
+      }
+      const val = Math.min(60, Math.max(5, Number(min) || 5));
+      customTimerMinutes.value = val;
+      const targetPid = isPatientRole.value
+        ? String(selectedPatient.value?.id || currentUser.value?.patientId || '')
+        : String(activeDevicePatient.value?.id || selectedPatient.value?.id || '');
+      if (liveDevice.connected && liveDevice.deviceOnline && (!isPatientRole.value || isPatientAssignedToStation.value)) {
+        sendDeviceTimerCmd('SET_DURATION', val);
+      }
+      const saved = await persistTimerDuration(val, targetPid);
+      if (saved && saved.updated) {
+        showToast(`Durasi timer disimpan ke ${val} menit.`, 'success', 2400);
+      }
+    }
+
+    async function applyCustomTimerDuration() {
+      await selectTimerPreset(customTimerMinutes.value);
     }
 
     function dismissAssignNotice() {
@@ -1203,7 +1261,7 @@ const app = createApp({
           if (primary && primary.assignedPatientId) {
             selectedAssignPatientId.value = primary.assignedPatientId;
             if (primary.defaultDurationMin) {
-              customTimerMinutes.value = Math.min(60, Math.max(5, Number(primary.defaultDurationMin) || 20));
+              customTimerMinutes.value = Math.min(60, Math.max(5, Number(primary.defaultDurationMin) || 5));
             }
           } else if (patients.value[0]) {
             selectedAssignPatientId.value = patients.value[0].id;
@@ -1259,7 +1317,7 @@ const app = createApp({
                       window.srKitApi.assignDevicePatient({
                         deviceId: liveDevice.deviceId || 'st-01',
                         patientId: acceptedPid,
-                        defaultDurationMin: Math.min(60, Math.max(5, Number(customTimerMinutes.value) || 20))
+                        defaultDurationMin: Math.min(60, Math.max(5, Number(customTimerMinutes.value) || 5))
                       }).then((updatedDev) => {
                         devices.value = [updatedDev];
                       }).catch(() => {});
@@ -1283,9 +1341,9 @@ const app = createApp({
       }
     }
 
-    async function requestAssignPatient(patient, durationMin = 20) {
+    async function requestAssignPatient(patient, durationMin = 5) {
       if (!patient || !patient.id || isPatientRole.value) return;
-      const dur = Math.min(60, Math.max(5, Number(durationMin) || 20));
+      const dur = Math.min(60, Math.max(5, Number(durationMin) || 5));
       isAssigningDevice.value = true;
       try {
         if (window.srKitMqtt && liveDevice.connected) {
@@ -1330,23 +1388,41 @@ const app = createApp({
     }
 
     function sendDeviceTimerCmd(cmd, minutes = 0) {
-      if (isPatientRole.value) return;
-      const targetPid = activeDevicePatient.value ? activeDevicePatient.value.id : '';
-      if (!window.srKitMqtt || !liveDevice.connected || !liveDevice.deviceOnline) {
-        showToast('Station belum online. Timer tetap bisa dijalankan langsung dari layar Station.', 'warning', 4000);
+      const upperCmd = String(cmd || '').toUpperCase();
+      if (upperCmd === 'SET_DURATION' && isTimerLocked.value) {
+        showToast('Selesaikan timer aktif terlebih dahulu untuk mengganti durasi.', 'warning', 3600);
         return;
       }
-      const seq = window.srKitMqtt.sendTimerCommand(cmd, targetPid, minutes || customTimerMinutes.value);
+      if (isPatientRole.value) {
+        if (!liveDevice.canControlTimer) {
+          showToast('Kontrol timer langsung sedang tidak tersedia.', 'warning', 3500);
+          return;
+        }
+        if (liveDevice.timerPatientId && selectedPatient.value &&
+            String(liveDevice.timerPatientId) !== String(selectedPatient.value.id)) {
+          showToast(`Station saat ini sedang dipakai oleh ${liveDevice.timerPatientId}.`, 'warning', 4000);
+          return;
+        }
+      }
+      const targetPid = isPatientRole.value
+        ? String(selectedPatient.value?.id || currentUser.value?.patientId || '')
+        : (activeDevicePatient.value ? activeDevicePatient.value.id : '');
+      if (!window.srKitMqtt || !liveDevice.connected || !liveDevice.deviceOnline) {
+        showToast('Station belum terhubung langsung. Tekan Mulai pada layar Station.', 'warning', 4000);
+        return;
+      }
+      const reqMin = Math.min(60, Math.max(5, Number(minutes || customTimerMinutes.value) || 5));
+      const seq = window.srKitMqtt.sendTimerCommand(upperCmd, targetPid, reqMin);
       if (seq !== null) {
         const labels = {
-          START: `Perintah mulai sesi ${minutes || customTimerMinutes.value} menit dikirim.`,
+          START: `Perintah mulai sesi ${reqMin} menit dikirim.`,
           PAUSE: 'Perintah jeda sesi dikirim ke Station.',
           RESUME: 'Perintah lanjutkan sesi dikirim ke Station.',
           STOP_SAVE: 'Perintah selesai & simpan sesi dikirim ke Station.',
-          EXTEND_MIN: `Perintah tambah +${minutes || 5} menit dikirim.`,
-          SET_DURATION: `Durasi default diatur ke ${minutes || customTimerMinutes.value} menit.`
+          EXTEND_MIN: `Perintah tambah +${Number(minutes) || 5} menit dikirim.`,
+          SET_DURATION: `Durasi timer diatur ke ${reqMin} menit.`
         };
-        showToast(labels[cmd] || 'Perintah sesi dikirim.', 'info', 2500);
+        showToast(labels[upperCmd] || 'Perintah sesi dikirim.', 'info', 2500);
       }
     }
 
@@ -1367,6 +1443,9 @@ const app = createApp({
           targetRom: 85
         };
         selectedPatient.value = own;
+        if (own.defaultDurationMin) {
+          customTimerMinutes.value = Math.min(60, Math.max(5, Number(own.defaultDurationMin) || 5));
+        }
         await loadDailyLogsForTarget(own.id, 'patientPortalChartCanvas');
         startAutoRefresh('patientPortalChartCanvas');
       } else {
@@ -1514,7 +1593,7 @@ const app = createApp({
       rememberFocusAndMoveTo('patient-detail-dialog');
 
       logForm.date = getTodayWibIso();
-      logForm.durationMinutes = 20;
+      logForm.durationMinutes = 5;
       logForm.romPercentage = 75;
       logForm.session = 'Pagi';
       logForm.notes = '';
@@ -1618,7 +1697,7 @@ const app = createApp({
       patientForm.doctorInCharge = currentUser.value ? currentUser.value.name : 'dr. Farhan Malik, Sp.S';
       patientForm.exerciseStatus = 'Aktif';
       patientForm.targetRom = 85;
-      patientForm.defaultDurationMin = 20;
+      patientForm.defaultDurationMin = 5;
       patientForm.patientPin = '123456';
       assignToDeviceAfterAdd.value = (autoAssign === true);
       isAddPatientModalOpen.value = true;
@@ -1638,7 +1717,7 @@ const app = createApp({
 
       isSubmittingPatient.value = true;
       try {
-        const defaultDur = Math.min(60, Math.max(5, Number(patientForm.defaultDurationMin) || 20));
+        const defaultDur = Math.min(60, Math.max(5, Number(patientForm.defaultDurationMin) || 5));
         const newPatient = await window.srKitApi.addPatient({
           name: patientForm.name.trim(),
           age: Number(patientForm.age),
@@ -2075,13 +2154,17 @@ const app = createApp({
       selectedAssignPatientId,
       customTimerMinutes,
       isAssigningDevice,
+      isSavingTimer,
       assignToDeviceAfterAdd,
       liveDevice,
       liveDurationProgress,
+      isTimerLocked,
+      isPatientAssignedToStation,
       activeDevicePatient,
       isAssignedPatient,
       formatTimerMMSS,
       selectTimerPreset,
+      applyCustomTimerDuration,
       dismissAssignNotice,
       requestAssignPatient,
       submitDeviceAssignFromCard,

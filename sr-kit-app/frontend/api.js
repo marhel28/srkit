@@ -345,7 +345,7 @@ const api = {
       doctorInCharge: patientData.doctorInCharge || 'dr. Farhan Malik, Sp.S',
       exerciseStatus: patientData.exerciseStatus || 'Aktif',
       targetRom: Number(patientData.targetRom) || 85,
-      defaultDurationMin: Math.min(60, Math.max(5, Number(patientData.defaultDurationMin) || 20)),
+      defaultDurationMin: Math.min(60, Math.max(5, Number(patientData.defaultDurationMin) || 5)),
       createdAt: new Date().toISOString()
     };
 
@@ -406,7 +406,7 @@ const api = {
       targetRom: Number(patientData.targetRom) || list[idx].targetRom,
       defaultDurationMin: patientData.defaultDurationMin
         ? Math.min(60, Math.max(5, Number(patientData.defaultDurationMin)))
-        : (list[idx].defaultDurationMin || 20)
+        : (list[idx].defaultDurationMin || 5)
     };
     localStorage.setItem(STORAGE_KEYS.PATIENTS, JSON.stringify(list));
     return list[idx];
@@ -669,7 +669,7 @@ const api = {
           label: 'Station Rehab 01',
           assignedPatientId: 'PST-001',
           assignedPatientName: 'Pasien Uji SR-Kit 01',
-          defaultDurationMin: 20,
+          defaultDurationMin: 5,
           assignedBy: 'system',
           status: 'Aktif',
           fallback: true
@@ -686,7 +686,7 @@ const api = {
       label: 'Station Rehab 01',
       assignedPatientId: first.id,
       assignedPatientName: first.name,
-      defaultDurationMin: 20,
+      defaultDurationMin: 5,
       assignedBy: 'system',
       assignedAt: new Date().toISOString(),
       status: 'Aktif'
@@ -726,7 +726,7 @@ const api = {
       strokeCategory: target.strokeCategory || 'Sedang',
       strokeProfile: target.strokeCategory === 'Berat' ? 0 : target.strokeCategory === 'Ringan' ? 2 : 1,
       targetRom: Number(target.targetRom) || 85,
-      defaultDurationMin: Math.min(60, Math.max(5, Number(payload.defaultDurationMin) || 20)),
+      defaultDurationMin: Math.min(60, Math.max(5, Number(payload.defaultDurationMin) || 5)),
       assignedBy: (user && user.name) || 'Perawat',
       assignedAt: new Date().toISOString(),
       status: 'Aktif'
@@ -735,15 +735,56 @@ const api = {
     return rec;
   },
 
+  async updateMyTimer(durationMin, patientId = '') {
+    const dur = Math.min(60, Math.max(5, Number(durationMin) || 5));
+    const user = this.getCurrentUser();
+    const targetPid = (user && isPatientRoleStr(user.role))
+      ? String(user.patientId || patientId || '')
+      : String(patientId || '');
+    if (this.isLiveMode()) {
+      const res = await this.request('updateMyTimer', 'POST', {
+        defaultDurationMin: dur,
+        patientId: targetPid
+      });
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
+      if (res && res.success && res.data) {
+        return res.data;
+      }
+      const rawErr = (res && (res.error || res.message)) || '';
+      if (/aksi tidak dikenali|unknown action/i.test(rawErr)) {
+        return { patientId: targetPid, defaultDurationMin: dur, updated: false, needsBackendDeploy: true };
+      }
+      throw new Error(rawErr || 'Gagal menyimpan durasi timer.');
+    }
+    const pts = safeJsonParse(localStorage.getItem(STORAGE_KEYS.PATIENTS), DEFAULT_PATIENTS);
+    const idx = pts.findIndex(p => String(p.id) === targetPid);
+    if (idx !== -1) {
+      pts[idx].defaultDurationMin = dur;
+      localStorage.setItem(STORAGE_KEYS.PATIENTS, JSON.stringify(pts));
+    }
+    const devs = safeJsonParse(localStorage.getItem('srkit_mock_devices'), []);
+    if (Array.isArray(devs) && devs.length && String(devs[0].assignedPatientId) === targetPid) {
+      devs[0].defaultDurationMin = dur;
+      localStorage.setItem('srkit_mock_devices', JSON.stringify(devs));
+    }
+    return { patientId: targetPid, defaultDurationMin: dur, updated: true };
+  },
+
   async getMqttConfig() {
+    const isPat = isPatientRoleStr(this.getCurrentUser()?.role);
     if (!this.isLiveMode()) {
-      return { enabled: false, needsSetup: true, canControl: !isPatientRoleStr(this.getCurrentUser()?.role), deviceId: 'st-01', topicPrefix: 'srkit/st-01' };
+      return { enabled: false, needsSetup: true, canControl: !isPat, canControlTimer: true, deviceId: 'st-01', topicPrefix: 'srkit/st-01' };
     }
     const res = await this.request('getMqttConfig', 'GET');
     if (res && res.success && res.data) {
       return res.data;
     }
-    return { enabled: false, needsSetup: true, canControl: !isPatientRoleStr(this.getCurrentUser()?.role), deviceId: 'st-01', topicPrefix: 'srkit/st-01' };
+    return { enabled: false, needsSetup: true, canControl: !isPat, canControlTimer: true, deviceId: 'st-01', topicPrefix: 'srkit/st-01' };
   },
 
   // Extract structured hardware exercise counts or fallback from station log text

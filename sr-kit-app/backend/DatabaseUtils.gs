@@ -481,7 +481,22 @@ function deleteStaffUser(userId, actorUserId) {
  */
 
 function getAllPatients() {
-  return sheetToObjects(SHEET_NAMES.PATIENTS);
+  return sheetToObjects(SHEET_NAMES.PATIENTS).map(function(p) {
+    p.defaultDurationMin = Math.min(60, Math.max(5, Number(p.defaultDurationMin) || 5));
+    return p;
+  });
+}
+
+function ensurePatientsDurationCol(sheet) {
+  var lastCol = Math.max(1, sheet.getLastColumn());
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var colIdx = headers.indexOf('defaultDurationMin');
+  if (colIdx === -1) {
+    colIdx = headers.length;
+    sheet.getRange(1, colIdx + 1).setValue('defaultDurationMin');
+    styleHeaderRow(sheet);
+  }
+  return colIdx + 1; // 1-indexed
 }
 
 function strokeCategoryToProfileNum(cat) {
@@ -505,7 +520,7 @@ function ensureDevicesSheet(ss) {
       defaultPid = String(pList[0].id || defaultPid);
       defaultPname = String(pList[0].name || defaultPname);
     }
-    sheet.appendRow(['st-01', 'Station Rehab 01', defaultPid, defaultPname, 20, 'system', new Date().toISOString(), 'Aktif']);
+    sheet.appendRow(['st-01', 'Station Rehab 01', defaultPid, defaultPname, 5, 'system', new Date().toISOString(), 'Aktif']);
   }
   return sheet;
 }
@@ -527,7 +542,7 @@ function assignDevicePatient(params, actorName) {
     var patient = getPatientById(patientId);
     if (!patient) throw new Error('Pasien ' + patientId + ' tidak ditemukan.');
 
-    var durationMin = Math.min(60, Math.max(5, Number(params.defaultDurationMin) || 20));
+    var durationMin = Math.min(60, Math.max(5, Number(params.defaultDurationMin) || 5));
     var nowIso = new Date().toISOString();
     var assignedBy = String(actorName || params.assignedBy || 'Perawat').trim();
 
@@ -583,7 +598,7 @@ function updateDeviceDuration(params) {
     var ss = getDb();
     var sheet = ensureDevicesSheet(ss);
     var deviceId = String(params.deviceId || 'st-01').trim() || 'st-01';
-    var durationMin = Math.min(60, Math.max(5, Number(params.defaultDurationMin || params.durationMin) || 20));
+    var durationMin = Math.min(60, Math.max(5, Number(params.defaultDurationMin || params.durationMin) || 5));
     var patientId = String(params.patientId || '').trim();
 
     var data = sheet.getDataRange().getValues();
@@ -613,10 +628,86 @@ function updateDeviceDuration(params) {
       sheet.getRange(rowIdx, durCol + 1).setValue(durationMin);
     }
 
+    if (patientId) {
+      var pSheet = ss.getSheetByName(SHEET_NAMES.PATIENTS);
+      if (pSheet && pSheet.getLastRow() >= 2) {
+        var pDurCol = ensurePatientsDurationCol(pSheet);
+        var pVals = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, 1).getValues();
+        for (var p = 0; p < pVals.length; p++) {
+          if (String(pVals[p][0]).trim() === patientId) {
+            pSheet.getRange(p + 2, pDurCol).setValue(durationMin);
+            break;
+          }
+        }
+      }
+    }
+
     return {
       deviceId: deviceId,
       patientId: patientId,
       defaultDurationMin: durationMin,
+      updated: true
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateMyTimer(params, session) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var roleLower = String((session && session.role) || '').trim().toLowerCase();
+    var targetPatientId = (roleLower === 'pasien')
+      ? String((session && session.patientId) || '').trim()
+      : String(params.patientId || (session && session.patientId) || '').trim();
+    if (!targetPatientId) {
+      throw new Error('ID pasien tidak ditemukan untuk mengatur timer.');
+    }
+
+    var durationMin = Math.min(60, Math.max(5, Number(params.defaultDurationMin || params.durationMin) || 5));
+    var ss = getDb();
+    var pSheet = ss.getSheetByName(SHEET_NAMES.PATIENTS);
+    if (!pSheet || pSheet.getLastRow() < 2) {
+      throw new Error('Tabel Patients belum memiliki data.');
+    }
+
+    var pDurCol = ensurePatientsDurationCol(pSheet);
+    var pIds = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, 1).getValues();
+    var matchedPatient = false;
+    for (var i = 0; i < pIds.length; i++) {
+      if (String(pIds[i][0]).trim() === targetPatientId) {
+        pSheet.getRange(i + 2, pDurCol).setValue(durationMin);
+        matchedPatient = true;
+        break;
+      }
+    }
+    if (!matchedPatient) {
+      throw new Error('Pasien ' + targetPatientId + ' tidak ditemukan.');
+    }
+
+    // Ikut perbarui tabel Devices apabila pasien ini sedang aktif di Station
+    var dSheet = ensureDevicesSheet(ss);
+    var deviceUpdated = false;
+    if (dSheet.getLastRow() >= 2) {
+      var dData = dSheet.getDataRange().getValues();
+      var dHeaders = dData[0];
+      var pidCol = dHeaders.indexOf('assignedPatientId');
+      var durCol = dHeaders.indexOf('defaultDurationMin');
+      if (pidCol !== -1 && durCol !== -1) {
+        for (var r = 1; r < dData.length; r++) {
+          if (String(dData[r][pidCol]).trim() === targetPatientId) {
+            dSheet.getRange(r + 1, durCol + 1).setValue(durationMin);
+            deviceUpdated = true;
+          }
+        }
+      }
+    }
+
+    return {
+      patientId: targetPatientId,
+      defaultDurationMin: durationMin,
+      deviceUpdated: deviceUpdated,
       updated: true
     };
   } finally {
@@ -630,29 +721,14 @@ function getMqttConfigForSession(sess) {
   var wssUrl = String(props.getProperty('SRKIT_MQTT_WSS_URL') || 'wss://7bcf8b89d43c4f4882ffd843fa12e9aa.s1.eu.hivemq.cloud:8884/mqtt').trim();
   var isPatient = String((sess && sess.role) || '').trim().toLowerCase() === 'pasien';
 
-  if (isPatient) {
-    var roUser = String(props.getProperty('SRKIT_MQTT_RO_USER') || '').trim();
-    var roPass = String(props.getProperty('SRKIT_MQTT_RO_PASS') || '').trim();
-    if (!roUser || !roPass) {
-      return { enabled: false, canControl: false, deviceId: deviceId, topicPrefix: 'srkit/' + deviceId };
-    }
-    return {
-      enabled: true,
-      canControl: false,
-      wssUrl: wssUrl,
-      username: roUser,
-      password: roPass,
-      deviceId: deviceId,
-      topicPrefix: 'srkit/' + deviceId
-    };
-  }
-
   var rwUser = String(props.getProperty('SRKIT_MQTT_USER') || '').trim();
   var rwPass = String(props.getProperty('SRKIT_MQTT_PASS') || '').trim();
+  var ready = Boolean(wssUrl && rwUser && rwPass);
   return {
-    enabled: Boolean(wssUrl && rwUser && rwPass),
-    needsSetup: !(wssUrl && rwUser && rwPass),
-    canControl: true,
+    enabled: ready,
+    needsSetup: !ready,
+    canControl: !isPatient,
+    canControlTimer: ready,
     wssUrl: wssUrl,
     username: rwUser,
     password: rwPass,
@@ -671,7 +747,7 @@ function getPatientsLite(limit) {
       targetRom: Number(p.targetRom) || 85,
       strokeCategory: String(p.strokeCategory || ''),
       strokeProfile: strokeCategoryToProfileNum(p.strokeCategory),
-      defaultDurationMin: Math.min(60, Math.max(5, Number(p.defaultDurationMin) || 20))
+      defaultDurationMin: Math.min(60, Math.max(5, Number(p.defaultDurationMin) || 5))
     };
   });
 }
@@ -741,7 +817,7 @@ function insertPatient(patientData) {
       doctorInCharge: row[5],
       exerciseStatus: row[6],
       targetRom: row[7],
-      defaultDurationMin: Math.min(60, Math.max(5, Number(patientData.defaultDurationMin) || 20)),
+      defaultDurationMin: Math.min(60, Math.max(5, Number(patientData.defaultDurationMin) || 5)),
       createdAt: row[8],
       patientEmail: patientEmail,
       patientPin: defaultPin

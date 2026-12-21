@@ -611,6 +611,106 @@ const api = {
     return { id: userId, deleted: true };
   },
 
+  async getDevices() {
+    const user = this.getCurrentUser();
+    if (user && isPatientRoleStr(user.role)) {
+      return [];
+    }
+    if (this.isLiveMode()) {
+      const res = await this.request('getDevices', 'GET');
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
+      if (res && res.success && Array.isArray(res.data)) {
+        return res.data;
+      }
+      const rawErr = (res && (res.error || res.message)) || '';
+      if (/aksi tidak dikenali|unknown action/i.test(rawErr)) {
+        return [{
+          deviceId: 'st-01',
+          label: 'Station Rehab 01',
+          assignedPatientId: 'PST-001',
+          assignedPatientName: 'Pasien Uji SR-Kit 01',
+          defaultDurationMin: 20,
+          assignedBy: 'system',
+          status: 'Aktif',
+          fallback: true
+        }];
+      }
+      return [];
+    }
+    const stored = safeJsonParse(localStorage.getItem('srkit_mock_devices'), null);
+    if (Array.isArray(stored) && stored.length) return stored;
+    const pts = safeJsonParse(localStorage.getItem(STORAGE_KEYS.PATIENTS), DEFAULT_PATIENTS);
+    const first = pts[0] || DEFAULT_PATIENTS[0];
+    return [{
+      deviceId: 'st-01',
+      label: 'Station Rehab 01',
+      assignedPatientId: first.id,
+      assignedPatientName: first.name,
+      defaultDurationMin: 20,
+      assignedBy: 'system',
+      assignedAt: new Date().toISOString(),
+      status: 'Aktif'
+    }];
+  },
+
+  async assignDevicePatient(payload) {
+    const user = this.getCurrentUser();
+    if (user && isPatientRoleStr(user.role)) {
+      throw new Error('Akun pasien tidak diizinkan mengubah penugasan alat.');
+    }
+    if (this.isLiveMode()) {
+      const res = await this.request('assignDevicePatient', 'POST', payload);
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
+      if (res && res.success && res.data) {
+        return res.data;
+      }
+      const rawErr = (res && (res.error || res.message)) || '';
+      if (/aksi tidak dikenali|unknown action/i.test(rawErr)) {
+        throw new Error('Pembaruan layanan diperlukan oleh administrator untuk menyimpan riwayat penugasan alat.');
+      }
+      throw new Error(rawErr || 'Gagal menyimpan penugasan pasien pada alat.');
+    }
+    const pts = safeJsonParse(localStorage.getItem(STORAGE_KEYS.PATIENTS), DEFAULT_PATIENTS);
+    const target = pts.find(p => String(p.id) === String(payload.patientId));
+    if (!target) throw new Error('Pasien tidak ditemukan.');
+    const rec = {
+      deviceId: payload.deviceId || 'st-01',
+      label: 'Station Rehab 01',
+      assignedPatientId: target.id,
+      assignedPatientName: target.name,
+      strokeCategory: target.strokeCategory || 'Sedang',
+      strokeProfile: target.strokeCategory === 'Berat' ? 0 : target.strokeCategory === 'Ringan' ? 2 : 1,
+      targetRom: Number(target.targetRom) || 85,
+      defaultDurationMin: Math.min(60, Math.max(5, Number(payload.defaultDurationMin) || 20)),
+      assignedBy: (user && user.name) || 'Tenaga Medis',
+      assignedAt: new Date().toISOString(),
+      status: 'Aktif'
+    };
+    localStorage.setItem('srkit_mock_devices', JSON.stringify([rec]));
+    return rec;
+  },
+
+  async getMqttConfig() {
+    if (!this.isLiveMode()) {
+      return { enabled: false, needsSetup: true, canControl: !isPatientRoleStr(this.getCurrentUser()?.role), deviceId: 'st-01', topicPrefix: 'srkit/st-01' };
+    }
+    const res = await this.request('getMqttConfig', 'GET');
+    if (res && res.success && res.data) {
+      return res.data;
+    }
+    return { enabled: false, needsSetup: true, canControl: !isPatientRoleStr(this.getCurrentUser()?.role), deviceId: 'st-01', topicPrefix: 'srkit/st-01' };
+  },
+
   // Extract structured hardware exercise counts or fallback from station log text
   parseHardwareMetrics(log) {
     if (!log) return { isHardware: false };

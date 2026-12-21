@@ -17,7 +17,8 @@ var SESSION_TTL_SECONDS = 21600; // 6 jam
 var SHEET_NAMES = {
   USERS: 'Users',
   PATIENTS: 'Patients',
-  DAILY_LOGS: 'DailyLogs'
+  DAILY_LOGS: 'DailyLogs',
+  DEVICES: 'Devices'
 };
 
 /**
@@ -182,6 +183,9 @@ function initDatabase() {
       userSheet.getRange(2, 1, seedUsers.length, userHeaders.length).setValues(seedUsers);
     }
 
+    // 4. Inisialisasi Tabel Devices (Registri Alat Bersama Multi-Pasien)
+    ensureDevicesSheet(ss);
+
     return {
       success: true,
       message: 'Database SR Kit terverifikasi pada Spreadsheet "' + ss.getName() + '".',
@@ -303,6 +307,159 @@ function authenticateUser(identifier, password) {
 
 /**
  * ============================================================================
+ * FUNGSI CRUD: AKUN TENAGA MEDIS (Sheet Users, non-Pasien)
+ * ============================================================================
+ */
+
+function getStaffUsers() {
+  var users = sheetToObjects(SHEET_NAMES.USERS);
+  var result = [];
+  for (var i = 0; i < users.length; i++) {
+    var u = users[i];
+    if (String(u.role || '').trim().toLowerCase() === 'pasien') continue;
+    result.push({
+      id: String(u.id || ''),
+      name: String(u.name || ''),
+      email: String(u.email || ''),
+      role: String(u.role || 'Perawat'),
+      createdAt: String(u.createdAt || '')
+    });
+  }
+  return result;
+}
+
+function insertStaffUser(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var name = String(payload.name || '').trim();
+    var email = String(payload.email || '').trim().toLowerCase();
+    var password = String(payload.password || '');
+    var rawRole = String(payload.role || 'Perawat').trim();
+    var allowedRoles = ['Perawat', 'Dokter (Sp.S)', 'Fisioterapis', 'Tenaga Medis'];
+    var role = allowedRoles.indexOf(rawRole) !== -1 ? rawRole : 'Perawat';
+
+    if (!name) throw new Error('Nama lengkap tenaga medis wajib diisi.');
+    if (!email || email.indexOf('@') === -1 || email.indexOf('.') === -1) {
+      throw new Error('Format email tenaga medis tidak valid.');
+    }
+    if (password.length < 6) {
+      throw new Error('Kata sandi minimal 6 karakter.');
+    }
+
+    var ss = getDb();
+    var userSheet = getOrCreateSheet(ss, SHEET_NAMES.USERS);
+    if (userSheet.getLastRow() === 0) {
+      var headers = ['id', 'name', 'email', 'password', 'role', 'avatar', 'createdAt', 'patientId'];
+      userSheet.appendRow(headers);
+      styleHeaderRow(userSheet);
+    }
+
+    var existing = sheetToObjects(SHEET_NAMES.USERS);
+    for (var i = 0; i < existing.length; i++) {
+      if (String(existing[i].email || '').trim().toLowerCase() === email) {
+        throw new Error('Email "' + email + '" sudah terdaftar.');
+      }
+    }
+
+    var newId = getNextPrefixedId(SHEET_NAMES.USERS, 'USR', 3);
+    var nowIso = new Date().toISOString();
+    userSheet.appendRow([newId, name, email, password, role, '', nowIso, '']);
+
+    return {
+      id: newId,
+      name: name,
+      email: email,
+      role: role,
+      createdAt: nowIso
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateStaffPassword(userId, newPassword) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var targetId = String(userId || '').trim();
+    var pw = String(newPassword || '');
+    if (!targetId) throw new Error('ID akun wajib disertakan.');
+    if (pw.length < 6) throw new Error('Kata sandi baru minimal 6 karakter.');
+
+    var sheet = getDb().getSheetByName(SHEET_NAMES.USERS);
+    if (!sheet || sheet.getLastRow() < 2) throw new Error('Tabel Users belum tersedia.');
+
+    var data = sheet.getDataRange().getValues();
+    var headers = data[0];
+    var idCol = headers.indexOf('id');
+    var pwCol = headers.indexOf('password');
+    var roleCol = headers.indexOf('role');
+    if (idCol === -1 || pwCol === -1 || roleCol === -1) {
+      throw new Error('Struktur kolom tabel Users tidak sesuai.');
+    }
+
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][idCol]).trim() === targetId) {
+        if (String(data[i][roleCol] || '').trim().toLowerCase() === 'pasien') {
+          throw new Error('Gunakan pengelolaan profil pasien untuk mengubah PIN pasien.');
+        }
+        sheet.getRange(i + 1, pwCol + 1).setValue("'" + pw);
+        return { id: targetId, updated: true };
+      }
+    }
+    throw new Error('Akun tenaga medis tidak ditemukan.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteStaffUser(userId, actorUserId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var targetId = String(userId || '').trim();
+    if (!targetId) throw new Error('ID akun wajib disertakan.');
+    if (actorUserId && targetId === String(actorUserId).trim()) {
+      throw new Error('Tidak dapat menghapus akun yang sedang Anda gunakan.');
+    }
+
+    var sheet = getDb().getSheetByName(SHEET_NAMES.USERS);
+    if (!sheet || sheet.getLastRow() < 2) throw new Error('Tabel Users belum tersedia.');
+
+    var data = sheet.getDataRange().getValues();
+    var headers = data[0];
+    var idCol = headers.indexOf('id');
+    var roleCol = headers.indexOf('role');
+    var staffCount = 0;
+    var targetRow = -1;
+
+    for (var i = 1; i < data.length; i++) {
+      var roleLower = String(data[i][roleCol] || '').trim().toLowerCase();
+      if (roleLower !== 'pasien') {
+        staffCount++;
+        if (String(data[i][idCol]).trim() === targetId) {
+          targetRow = i + 1;
+        }
+      }
+    }
+
+    if (targetRow === -1) {
+      throw new Error('Akun tenaga medis tidak ditemukan.');
+    }
+    if (staffCount <= 1) {
+      throw new Error('Minimal harus tersisa 1 akun tenaga medis.');
+    }
+
+    sheet.deleteRow(targetRow);
+    return { id: targetId, deleted: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * ============================================================================
  * FUNGSI CRUD: PATIENTS
  * ============================================================================
  */
@@ -311,15 +468,146 @@ function getAllPatients() {
   return sheetToObjects(SHEET_NAMES.PATIENTS);
 }
 
+function strokeCategoryToProfileNum(cat) {
+  var s = String(cat || '').trim().toLowerCase();
+  if (s.indexOf('berat') !== -1) return 0;
+  if (s.indexOf('ringan') !== -1) return 2;
+  return 1;
+}
+
+function ensureDevicesSheet(ss) {
+  var targetSs = ss || getDb();
+  var sheet = getOrCreateSheet(targetSs, SHEET_NAMES.DEVICES);
+  if (sheet.getLastRow() === 0) {
+    var headers = ['deviceId', 'label', 'assignedPatientId', 'assignedPatientName', 'defaultDurationMin', 'assignedBy', 'assignedAt', 'status'];
+    sheet.appendRow(headers);
+    styleHeaderRow(sheet);
+    var defaultPid = 'PST-001';
+    var defaultPname = 'Pasien Uji SR-Kit 01';
+    var pList = sheetToObjects(SHEET_NAMES.PATIENTS);
+    if (pList.length > 0) {
+      defaultPid = String(pList[0].id || defaultPid);
+      defaultPname = String(pList[0].name || defaultPname);
+    }
+    sheet.appendRow(['st-01', 'Station Rehab 01', defaultPid, defaultPname, 20, 'system', new Date().toISOString(), 'Aktif']);
+  }
+  return sheet;
+}
+
+function getAllDevices() {
+  ensureDevicesSheet(getDb());
+  return sheetToObjects(SHEET_NAMES.DEVICES);
+}
+
+function assignDevicePatient(params, actorName) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = getDb();
+    var sheet = ensureDevicesSheet(ss);
+    var deviceId = String(params.deviceId || 'st-01').trim() || 'st-01';
+    var patientId = String(params.patientId || '').trim();
+    if (!patientId) throw new Error('ID pasien tujuan wajib disertakan.');
+    var patient = getPatientById(patientId);
+    if (!patient) throw new Error('Pasien ' + patientId + ' tidak ditemukan.');
+
+    var durationMin = Math.min(60, Math.max(5, Number(params.defaultDurationMin) || 20));
+    var nowIso = new Date().toISOString();
+    var assignedBy = String(actorName || params.assignedBy || 'Tenaga Medis').trim();
+
+    var data = sheet.getDataRange().getValues();
+    var headers = data[0];
+    var rowIdx = -1;
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]).trim() === deviceId) {
+        rowIdx = i + 1;
+        break;
+      }
+    }
+
+    var rowValues = [
+      deviceId,
+      String(params.label || 'Station Rehab 01'),
+      String(patient.id),
+      String(patient.name),
+      durationMin,
+      assignedBy,
+      nowIso,
+      'Aktif'
+    ];
+
+    if (rowIdx === -1) {
+      sheet.appendRow(rowValues);
+    } else {
+      sheet.getRange(rowIdx, 1, 1, Math.min(headers.length, rowValues.length)).setValues([rowValues.slice(0, headers.length)]);
+    }
+
+    return {
+      deviceId: deviceId,
+      label: rowValues[1],
+      assignedPatientId: String(patient.id),
+      assignedPatientName: String(patient.name),
+      strokeCategory: String(patient.strokeCategory || 'Sedang'),
+      strokeProfile: strokeCategoryToProfileNum(patient.strokeCategory),
+      targetRom: Number(patient.targetRom) || 85,
+      defaultDurationMin: durationMin,
+      assignedBy: assignedBy,
+      assignedAt: nowIso,
+      status: 'Aktif'
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getMqttConfigForSession(sess) {
+  var props = PropertiesService.getScriptProperties();
+  var deviceId = String(props.getProperty('SRKIT_DEVICE_ID') || 'st-01').trim();
+  var wssUrl = String(props.getProperty('SRKIT_MQTT_WSS_URL') || 'wss://7bcf8b89d43c4f4882ffd843fa12e9aa.s1.eu.hivemq.cloud:8884/mqtt').trim();
+  var isPatient = String((sess && sess.role) || '').trim().toLowerCase() === 'pasien';
+
+  if (isPatient) {
+    var roUser = String(props.getProperty('SRKIT_MQTT_RO_USER') || '').trim();
+    var roPass = String(props.getProperty('SRKIT_MQTT_RO_PASS') || '').trim();
+    if (!roUser || !roPass) {
+      return { enabled: false, canControl: false, deviceId: deviceId, topicPrefix: 'srkit/' + deviceId };
+    }
+    return {
+      enabled: true,
+      canControl: false,
+      wssUrl: wssUrl,
+      username: roUser,
+      password: roPass,
+      deviceId: deviceId,
+      topicPrefix: 'srkit/' + deviceId
+    };
+  }
+
+  var rwUser = String(props.getProperty('SRKIT_MQTT_USER') || '').trim();
+  var rwPass = String(props.getProperty('SRKIT_MQTT_PASS') || '').trim();
+  return {
+    enabled: Boolean(wssUrl && rwUser && rwPass),
+    needsSetup: !(wssUrl && rwUser && rwPass),
+    canControl: true,
+    wssUrl: wssUrl,
+    username: rwUser,
+    password: rwPass,
+    deviceId: deviceId,
+    topicPrefix: 'srkit/' + deviceId
+  };
+}
+
 function getPatientsLite(limit) {
-  var maxCount = Number(limit) || 8;
+  var maxCount = Number(limit) || 12;
   var patients = getAllPatients();
   return patients.slice(0, maxCount).map(function(p) {
     return {
       id: String(p.id || ''),
       name: String(p.name || ''),
       targetRom: Number(p.targetRom) || 85,
-      strokeCategory: String(p.strokeCategory || '')
+      strokeCategory: String(p.strokeCategory || ''),
+      strokeProfile: strokeCategoryToProfileNum(p.strokeCategory),
+      defaultDurationMin: Math.min(60, Math.max(5, Number(p.defaultDurationMin) || 20))
     };
   });
 }
@@ -385,9 +673,11 @@ function insertPatient(patientData) {
       age: row[2],
       gender: row[3],
       strokeCategory: row[4],
+      strokeProfile: strokeCategoryToProfileNum(row[4]),
       doctorInCharge: row[5],
       exerciseStatus: row[6],
       targetRom: row[7],
+      defaultDurationMin: Math.min(60, Math.max(5, Number(patientData.defaultDurationMin) || 20)),
       createdAt: row[8],
       patientEmail: patientEmail,
       patientPin: defaultPin
@@ -484,8 +774,25 @@ function getDailyLogsByPatient(patientId) {
   return patientLogs;
 }
 
-function getPatientDailySummary(patientId) {
+var DAILY_AXIS_TARGET = 10;
+
+function resolveTargetDateWib(dateParam, dayOffsetParam) {
+  var rawDate = String(dateParam || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    return rawDate;
+  }
+  var offset = Number(dayOffsetParam);
+  if (!isNaN(offset) && offset !== 0) {
+    var base = new Date();
+    base.setTime(base.getTime() + (Math.round(offset) * 86400000));
+    return formatDateFieldWib(base);
+  }
+  return formatDateFieldWib(new Date());
+}
+
+function getPatientDailySummary(patientId, dateParam, dayOffsetParam) {
   var logs = getDailyLogsByPatient(patientId);
+  var targetDateWib = resolveTargetDateWib(dateParam, dayOffsetParam);
   if (!logs.length) {
     return {
       patientId: String(patientId),
@@ -497,14 +804,60 @@ function getPatientDailySummary(patientId) {
       lastCompliancePct: 0,
       lastDate: '',
       lastSession: '',
-      hasData: false
+      hasData: false,
+      todayDate: targetDateWib,
+      todayFleksi: 0,
+      todayEkstensi: 0,
+      todayAbduksi: 0,
+      todayAduksi: 0,
+      todayRotasi: 0,
+      todayCompletedAxes: 0,
+      todayFulfilled: false,
+      viewSessionCount: 0,
+      viewRomPct: 0,
+      viewPeakRomDeg: 0,
+      viewDurMin: 0
     };
   }
 
   var romSum = 0;
+  var todayFleksi = 0;
+  var todayEkstensi = 0;
+  var todayAbduksi = 0;
+  var todayAduksi = 0;
+  var todayRotasi = 0;
+  var viewSessionCount = 0;
+  var viewRomSum = 0;
+  var viewPeakRomDeg = 0;
+  var viewDurMin = 0;
+
   for (var i = 0; i < logs.length; i++) {
-    romSum += Number(logs[i].romPercentage) || 0;
+    var entry = logs[i];
+    var rPct = Number(entry.romPercentage) || 0;
+    romSum += rPct;
+    if (formatDateFieldWib(entry.date) === targetDateWib) {
+      viewSessionCount++;
+      viewRomSum += rPct;
+      var pk = Number(entry.peakRomDeg) || 0;
+      if (pk > viewPeakRomDeg) viewPeakRomDeg = pk;
+      viewDurMin += Number(entry.durationMinutes) || 0;
+      todayFleksi   += Number(entry.fleksiReps) || 0;
+      todayEkstensi += Number(entry.ekstensiReps) || 0;
+      todayAbduksi  += Number(entry.abduksiReps) || 0;
+      todayAduksi   += Number(entry.aduksiReps) || 0;
+      todayRotasi   += Number(entry.rotasiReps) || 0;
+    }
   }
+
+  var axes = [todayFleksi, todayEkstensi, todayAbduksi, todayAduksi, todayRotasi];
+  var todayCompletedAxes = 0;
+  for (var j = 0; j < axes.length; j++) {
+    if (axes[j] >= DAILY_AXIS_TARGET) {
+      todayCompletedAxes++;
+    }
+  }
+  var todayFulfilled = (todayCompletedAxes === 5);
+
   var latest = logs[logs.length - 1];
 
   return {
@@ -519,7 +872,19 @@ function getPatientDailySummary(patientId) {
       : (Number(latest.romPercentage) || 0),
     lastDate: formatDateFieldWib(latest.date),
     lastSession: String(latest.session || ''),
-    hasData: true
+    hasData: true,
+    todayDate: targetDateWib,
+    todayFleksi: todayFleksi,
+    todayEkstensi: todayEkstensi,
+    todayAbduksi: todayAbduksi,
+    todayAduksi: todayAduksi,
+    todayRotasi: todayRotasi,
+    todayCompletedAxes: todayCompletedAxes,
+    todayFulfilled: todayFulfilled,
+    viewSessionCount: viewSessionCount,
+    viewRomPct: viewSessionCount > 0 ? Math.round(viewRomSum / viewSessionCount) : 0,
+    viewPeakRomDeg: viewPeakRomDeg,
+    viewDurMin: viewDurMin
   };
 }
 
@@ -673,6 +1038,10 @@ function insertHardwareSession(payload) {
     var bat = payload.battery !== undefined ? Number(payload.battery) : '';
     var batNote = bat !== '' ? (' | Bat:' + bat + '%') : '';
     var degNote = peakRomDeg > 0 ? (' | PeakROM:' + peakRomDeg + '°') : '';
+    var strokeProfile = String(payload.strokeProfile || '').trim();
+    var profileNote = strokeProfile ? (' | Profil:' + strokeProfile) : '';
+    var targetDurMin = Number(payload.targetDurationMin) || 0;
+    var targetDurNote = targetDurMin > 0 ? (' | Target:' + targetDurMin + 'm') : '';
 
     var autoNotes = payload.notes || (
       '[SR-KIT STATION] Fleksi:' + f +
@@ -681,6 +1050,8 @@ function insertHardwareSession(payload) {
       ' Aduksi:' + ad +
       ' Rotasi:' + r +
       degNote +
+      profileNote +
+      targetDurNote +
       ' | Kepatuhan:' + score + '%' + batNote
     );
 

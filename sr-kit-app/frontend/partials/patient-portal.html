@@ -48,6 +48,31 @@
         </section>
 
         <div
+          v-if="liveDevice.timerPatientId === selectedPatient?.id && (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED')"
+          role="status"
+          aria-live="polite"
+          :class="[
+            'p-4 rounded-lg border flex flex-wrap items-center justify-between gap-3 no-print',
+            liveDevice.timerState === 'RUNNING'
+              ? 'bg-emeraldmark-soft border-emeraldmark/40 text-emeraldmark-ink'
+              : 'bg-ambermark-soft border-ambermark/40 text-ambermark-ink'
+          ]"
+        >
+          <div class="flex items-center gap-2.5">
+            <i :class="['ph text-xl shrink-0', liveDevice.timerState === 'RUNNING' ? 'ph-timer' : 'ph-pause-circle']" aria-hidden="true"></i>
+            <div>
+              <p class="text-sm font-bold leading-tight">
+                {{ liveDevice.timerState === 'RUNNING' ? 'Sesi Latihan Anda Sedang Berlangsung' : 'Sesi Latihan Anda Sedang Dijeda' }}
+              </p>
+              <p class="text-xs mt-0.5 tabular-nums">Target {{ liveDevice.targetMin }} menit · {{ liveDevice.sessionReps }} repetisi tercatat</p>
+            </div>
+          </div>
+          <span class="font-mono tabular-nums text-lg font-extrabold px-3 py-1 rounded-md bg-paper border border-hairline text-ink">
+            Sisa {{ formatTimerMMSS(liveDevice.remSec) }}
+          </span>
+        </div>
+
+        <div
           v-if="portalError"
           role="alert"
           class="p-4 rounded-md bg-rosemark-soft border border-rosemark/40 text-rosemark-ink flex flex-col sm:flex-row sm:items-center justify-between gap-3"

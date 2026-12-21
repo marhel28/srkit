@@ -123,8 +123,41 @@ const app = createApp({
       doctorInCharge: 'dr. Farhan Malik, Sp.S',
       exerciseStatus: 'Aktif',
       targetRom: 85,
+      defaultDurationMin: 20,
       patientPin: '123456'
     });
+
+    const devices = ref([]);
+    const selectedAssignPatientId = ref('');
+    const customTimerMinutes = ref(20);
+    const isAssigningDevice = ref(false);
+    const assignToDeviceAfterAdd = ref(false);
+    const liveDevice = reactive({
+      connected: false,
+      connecting: false,
+      deviceOnline: false,
+      watchOnline: false,
+      watchBattery: null,
+      wifiOnline: false,
+      deviceId: 'st-01',
+      canControl: false,
+      enabled: false,
+      needsSetup: false,
+      timerState: 'IDLE',
+      timerPatientId: '',
+      targetMin: 20,
+      remSec: 1200,
+      elapSec: 0,
+      sessionReps: 0,
+      activeEx: 0,
+      peakRomDeg: 0,
+      strokeProfile: 1,
+      pendingAssignStatus: '',
+      pendingAssignTargetId: '',
+      pendingAssignMessage: ''
+    });
+    let unsubMqtt = null;
+    let lastNotifiedAssignKey = '';
 
     const editPatientForm = reactive({
       id: '',
@@ -1008,9 +1041,180 @@ const app = createApp({
       }
     }
 
+    function strokeCategoryToProfileNum(cat) {
+      const s = String(cat || '').trim().toLowerCase();
+      if (s === 'berat') return 0;
+      if (s === 'ringan') return 2;
+      return 1;
+    }
+
+    function formatTimerMMSS(totalSec) {
+      const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const mm = Math.floor(s / 60);
+      const ss = s % 60;
+      return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    }
+
+    const activeDevicePatient = computed(() => {
+      const primaryDevice = devices.value[0] || null;
+      const liveId = liveDevice.timerPatientId || (primaryDevice && primaryDevice.assignedPatientId) || '';
+      if (liveId) {
+        const found = patients.value.find(p => String(p.id) === String(liveId));
+        if (found) return found;
+        if (primaryDevice && String(primaryDevice.assignedPatientId) === String(liveId)) {
+          return {
+            id: primaryDevice.assignedPatientId,
+            name: primaryDevice.assignedPatientName || liveId,
+            strokeCategory: 'Sedang',
+            targetRom: 85
+          };
+        }
+      }
+      return patients.value[0] || null;
+    });
+
+    function isAssignedPatient(patient) {
+      if (!patient || !activeDevicePatient.value) return false;
+      return String(patient.id) === String(activeDevicePatient.value.id);
+    }
+
+    function selectTimerPreset(min) {
+      customTimerMinutes.value = Math.min(60, Math.max(5, Number(min) || 20));
+      if (liveDevice.connected && liveDevice.deviceOnline && liveDevice.timerState === 'IDLE') {
+        sendDeviceTimerCmd('SET_DURATION', customTimerMinutes.value);
+      }
+    }
+
+    function dismissAssignNotice() {
+      if (window.srKitMqtt) {
+        window.srKitMqtt.clearPendingAssignNotice();
+      }
+    }
+
+    async function loadDevicesAndLiveConfig() {
+      try {
+        if (!isPatientRole.value) {
+          devices.value = await window.srKitApi.getDevices();
+          const primary = devices.value[0];
+          if (primary && primary.assignedPatientId) {
+            selectedAssignPatientId.value = primary.assignedPatientId;
+            if (primary.defaultDurationMin) {
+              customTimerMinutes.value = Math.min(60, Math.max(5, Number(primary.defaultDurationMin) || 20));
+            }
+          } else if (patients.value[0]) {
+            selectedAssignPatientId.value = patients.value[0].id;
+          }
+        }
+      } catch (e) {
+        // Keep local fallback intact
+      }
+
+      try {
+        const cfg = await window.srKitApi.getMqttConfig();
+        if (window.srKitMqtt) {
+          if (!unsubMqtt) {
+            unsubMqtt = window.srKitMqtt.subscribe((snap) => {
+              Object.assign(liveDevice, snap);
+              if (snap.timerState === 'RUNNING' && snap.targetMin >= 5 && snap.targetMin <= 60) {
+                customTimerMinutes.value = snap.targetMin;
+              }
+              if (snap.pendingAssignStatus === 'accepted' || snap.pendingAssignStatus === 'rejected' || snap.pendingAssignStatus === 'timeout') {
+                const key = `${snap.pendingAssignSeq}-${snap.pendingAssignStatus}`;
+                if (key !== lastNotifiedAssignKey) {
+                  lastNotifiedAssignKey = key;
+                  if (snap.pendingAssignStatus === 'accepted') {
+                    showToast(snap.pendingAssignMessage || 'Pergantian pasien diterima di Station.', 'success', 4800);
+                    selectedAssignPatientId.value = snap.pendingAssignTargetId || selectedAssignPatientId.value;
+                    if (!isPatientRole.value) {
+                      window.srKitApi.getDevices().then((d) => { devices.value = d; }).catch(() => {});
+                    }
+                  } else if (snap.pendingAssignStatus === 'rejected') {
+                    showToast(snap.pendingAssignMessage || 'Pergantian pasien ditolak di Station.', 'warning', 4800);
+                  } else {
+                    showToast(snap.pendingAssignMessage || 'Waktu konfirmasi di layar Station habis.', 'warning', 4800);
+                  }
+                }
+              }
+            });
+          }
+          window.srKitMqtt.connect(cfg);
+        }
+      } catch (e) {
+        // Offline-safe fallback
+      }
+    }
+
+    async function requestAssignPatient(patient, durationMin = 20) {
+      if (!patient || !patient.id || isPatientRole.value) return;
+      const dur = Math.min(60, Math.max(5, Number(durationMin) || 20));
+      isAssigningDevice.value = true;
+      try {
+        if (window.srKitApi.isLiveMode()) {
+          try {
+            const updatedDev = await window.srKitApi.assignDevicePatient({
+              deviceId: liveDevice.deviceId || 'st-01',
+              patientId: patient.id,
+              defaultDurationMin: dur
+            });
+            devices.value = [updatedDev];
+          } catch (saveErr) {
+            showToast(saveErr.message || 'Penugasan dikirim langsung ke Station.', 'warning', 4200);
+          }
+        }
+        if (window.srKitMqtt && liveDevice.connected) {
+          const seq = window.srKitMqtt.sendPatientAssign({
+            patientId: patient.id,
+            name: patient.name,
+            strokeProfile: strokeCategoryToProfileNum(patient.strokeCategory),
+            targetRom: Number(patient.targetRom) || 85,
+            defaultDurationMin: dur,
+            assignedBy: currentUser.value ? currentUser.value.name : 'Tenaga Medis'
+          });
+          if (seq !== null) {
+            showToast(`Permintaan ganti ke ${patient.id} dikirim. Konfirmasi Terima / Tolak di layar Station.`, 'info', 5200);
+          }
+        } else {
+          showToast('Alat belum terhubung daring. Pilih atau ganti pasien langsung di layar Station.', 'warning', 4500);
+        }
+      } finally {
+        isAssigningDevice.value = false;
+      }
+    }
+
+    async function submitDeviceAssignFromCard() {
+      const target = patients.value.find(p => String(p.id) === String(selectedAssignPatientId.value));
+      if (!target) {
+        showToast('Pilih pasien tujuan terlebih dahulu.', 'warning');
+        return;
+      }
+      await requestAssignPatient(target, customTimerMinutes.value);
+    }
+
+    function sendDeviceTimerCmd(cmd, minutes = 0) {
+      if (isPatientRole.value) return;
+      const targetPid = activeDevicePatient.value ? activeDevicePatient.value.id : '';
+      if (!window.srKitMqtt || !liveDevice.connected || !liveDevice.deviceOnline) {
+        showToast('Station belum online. Timer tetap bisa dijalankan langsung dari layar Station.', 'warning', 4000);
+        return;
+      }
+      const seq = window.srKitMqtt.sendTimerCommand(cmd, targetPid, minutes || customTimerMinutes.value);
+      if (seq !== null) {
+        const labels = {
+          START: `Perintah mulai sesi ${minutes || customTimerMinutes.value} menit dikirim.`,
+          PAUSE: 'Perintah jeda sesi dikirim ke Station.',
+          RESUME: 'Perintah lanjutkan sesi dikirim ke Station.',
+          STOP_SAVE: 'Perintah selesai & simpan sesi dikirim ke Station.',
+          EXTEND_MIN: `Perintah tambah +${minutes || 5} menit dikirim.`,
+          SET_DURATION: `Durasi default diatur ke ${minutes || customTimerMinutes.value} menit.`
+        };
+        showToast(labels[cmd] || 'Perintah sesi dikirim.', 'info', 2500);
+      }
+    }
+
     async function enterAuthenticatedView() {
       visibleLogLimit.value = 10;
       await loadPatients();
+      await loadDevicesAndLiveConfig();
       if (isPatientRole.value) {
         currentView.value = 'patient-portal';
         const own = patients.value[0] || {
@@ -1066,6 +1270,12 @@ const app = createApp({
       focusStack.length = 0;
 
       await window.srKitApi.logout();
+      if (window.srKitMqtt) {
+        window.srKitMqtt.disconnect();
+      }
+      devices.value = [];
+      selectedAssignPatientId.value = '';
+      lastNotifiedAssignKey = '';
       currentUser.value = null;
       currentView.value = 'login';
       loginForm.password = '';
@@ -1237,7 +1447,7 @@ const app = createApp({
       }
     }
 
-    function openAddPatientModal() {
+    function openAddPatientModal(autoAssign = false) {
       patientForm.name = '';
       patientForm.age = 55;
       patientForm.gender = 'Laki-laki';
@@ -1245,7 +1455,9 @@ const app = createApp({
       patientForm.doctorInCharge = currentUser.value ? currentUser.value.name : 'dr. Farhan Malik, Sp.S';
       patientForm.exerciseStatus = 'Aktif';
       patientForm.targetRom = 85;
+      patientForm.defaultDurationMin = 20;
       patientForm.patientPin = '123456';
+      assignToDeviceAfterAdd.value = (autoAssign === true);
       isAddPatientModalOpen.value = true;
       rememberFocusAndMoveTo('add-patient-dialog');
     }
@@ -1263,6 +1475,7 @@ const app = createApp({
 
       isSubmittingPatient.value = true;
       try {
+        const defaultDur = Math.min(60, Math.max(5, Number(patientForm.defaultDurationMin) || 20));
         const newPatient = await window.srKitApi.addPatient({
           name: patientForm.name.trim(),
           age: Number(patientForm.age),
@@ -1271,16 +1484,25 @@ const app = createApp({
           doctorInCharge: patientForm.doctorInCharge,
           exerciseStatus: patientForm.exerciseStatus,
           targetRom: Number(patientForm.targetRom),
+          defaultDurationMin: defaultDur,
           patientPin: patientForm.patientPin || '123456'
         });
 
         patients.value.push(newPatient);
+        const shouldAssignNow = assignToDeviceAfterAdd.value;
+        selectedAssignPatientId.value = newPatient.id;
         closeAddPatientModal();
         showToast(
           `Pasien ${newPatient.id} (${newPatient.name}) terdaftar. PIN: ${newPatient.patientPin || '123456'}`,
           'success',
           5500
         );
+        if (window.srKitMqtt && liveDevice.connected) {
+          window.srKitMqtt.sendPatientsRefresh('PATIENT_ADDED');
+        }
+        if (shouldAssignNow) {
+          await requestAssignPatient(newPatient, defaultDur);
+        }
       } catch (err) {
         if (err && err.authRequired) {
           await handleLogout(true);
@@ -1609,6 +1831,8 @@ const app = createApp({
       clearTimeout(chartSwitchTimer);
       clearRefreshTimer();
       destroyChart();
+      if (unsubMqtt) { unsubMqtt(); unsubMqtt = null; }
+      if (window.srKitMqtt) { window.srKitMqtt.disconnect(); }
     });
 
     return {
@@ -1659,6 +1883,20 @@ const app = createApp({
       logForm,
       patientForm,
       editPatientForm,
+      devices,
+      selectedAssignPatientId,
+      customTimerMinutes,
+      isAssigningDevice,
+      assignToDeviceAfterAdd,
+      liveDevice,
+      activeDevicePatient,
+      isAssignedPatient,
+      formatTimerMMSS,
+      selectTimerPreset,
+      dismissAssignNotice,
+      requestAssignPatient,
+      submitDeviceAssignFromCard,
+      sendDeviceTimerCmd,
       gasEndpointInput,
       gasApiKeyInput,
       targetSheetUrl,

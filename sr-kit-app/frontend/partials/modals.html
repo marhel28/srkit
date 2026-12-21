@@ -125,6 +125,19 @@
             <i class="ph ph-note-pencil text-base" aria-hidden="true"></i>
             <span>Catat Evaluasi</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="modalActiveTab === 'control'"
+            @click="setModalTab('control')"
+            :class="[
+              'min-h-[44px] border-b-2 px-4 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+              modalActiveTab === 'control' ? 'text-brand border-brand' : 'text-muted border-transparent hover:text-ink'
+            ]"
+          >
+            <i class="ph ph-timer text-base" aria-hidden="true"></i>
+            <span>Kontrol Sesi</span>
+          </button>
         </div>
 
         <div class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-grow bg-canvas print-modal-body">
@@ -448,6 +461,124 @@
             </div>
           </template>
 
+          <template v-else-if="modalActiveTab === 'control'">
+            <div class="bg-paper border border-hairline rounded-lg p-5 space-y-4 no-print">
+              <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-hairline">
+                <div>
+                  <h3 class="text-sm font-bold text-ink">Kontrol Sesi Station 01 ({{ liveDevice.deviceId }})</h3>
+                  <p class="text-xs text-muted mt-0.5">
+                    <template v-if="isAssignedPatient(selectedPatient)">
+                      Pasien ini sedang terpasang pada Station 01.
+                    </template>
+                    <template v-else>
+                      Saat ini Station 01 terpasang untuk <strong>{{ activeDevicePatient?.id || 'pasien lain' }}</strong>.
+                    </template>
+                  </p>
+                </div>
+                <span
+                  :class="[
+                    'inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded border',
+                    liveDevice.deviceOnline ? 'bg-emeraldmark-soft text-emeraldmark border-emeraldmark/40' : 'bg-tint text-muted border-hairline'
+                  ]"
+                >
+                  <span :class="['w-2 h-2 rounded-full', liveDevice.deviceOnline ? 'bg-emeraldmark' : 'bg-slate-400']" aria-hidden="true"></span>
+                  <span>{{ liveDevice.deviceOnline ? 'Station Online' : 'Station Offline' }}</span>
+                </span>
+              </div>
+
+              <div v-if="!isAssignedPatient(selectedPatient)" class="p-4 rounded-lg bg-brand-soft border border-brand/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs text-ink space-y-0.5">
+                  <p class="font-bold">Pasang {{ selectedPatient?.name }} ({{ selectedPatient?.id }}) ke Station 01</p>
+                  <p class="text-muted">Alat akan menampilkan permintaan konfirmasi <strong>Terima / Tolak</strong> di layar Station sebelum berganti.</p>
+                </div>
+                <button
+                  type="button"
+                  @click="requestAssignPatient(selectedPatient, customTimerMinutes)"
+                  :disabled="isAssigningDevice || liveDevice.pendingAssignStatus === 'waiting'"
+                  class="min-h-[44px] px-4 rounded-md bg-brand hover:bg-brand-deep text-white text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-50"
+                >
+                  {{ isAssigningDevice ? 'Mengirim...' : 'Pasang Pasien Ini ke Station 01' }}
+                </button>
+              </div>
+
+              <div v-else class="space-y-4">
+                <div class="flex items-center justify-between p-4 rounded-lg bg-canvas border border-hairline">
+                  <div>
+                    <p class="text-xs text-muted">Status Timer</p>
+                    <p class="text-sm font-bold text-ink mt-0.5">
+                      {{ liveDevice.timerState === 'RUNNING' ? 'Sedang Berjalan' : liveDevice.timerState === 'PAUSED' ? 'Dijeda' : liveDevice.timerState === 'DONE' ? 'Selesai' : 'Siap Dimulai' }}
+                      · {{ liveDevice.sessionReps }} repetisi
+                    </p>
+                  </div>
+                  <span class="font-mono tabular-nums text-2xl font-extrabold text-brand">
+                    {{ formatTimerMMSS(liveDevice.timerState === 'IDLE' ? (customTimerMinutes * 60) : liveDevice.remSec) }}
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-5 gap-2">
+                  <button
+                    v-for="m in [10, 15, 20, 30]"
+                    :key="'m-preset-' + m"
+                    type="button"
+                    @click="selectTimerPreset(m)"
+                    :class="[
+                      'min-h-[44px] rounded-md text-xs font-bold border tabular-nums transition-colors',
+                      Number(customTimerMinutes) === m ? 'bg-brand text-white border-brand' : 'bg-paper text-ink border-ctrlborder hover:bg-tint'
+                    ]"
+                  >
+                    {{ m }}m
+                  </button>
+                  <input type="number" v-model.number="customTimerMinutes" min="5" max="60" aria-label="Durasi sesi menit" class="min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink text-xs font-bold tabular-nums text-center px-1" />
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    v-if="liveDevice.timerState === 'RUNNING'"
+                    type="button"
+                    @click="sendDeviceTimerCmd('PAUSE')"
+                    :disabled="!liveDevice.connected || !liveDevice.deviceOnline"
+                    class="min-h-[44px] flex-1 px-4 rounded-md bg-ambermark text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    Jeda Sesi
+                  </button>
+                  <button
+                    v-else-if="liveDevice.timerState === 'PAUSED'"
+                    type="button"
+                    @click="sendDeviceTimerCmd('RESUME')"
+                    :disabled="!liveDevice.connected || !liveDevice.deviceOnline"
+                    class="min-h-[44px] flex-1 px-4 rounded-md bg-emeraldmark text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    Lanjutkan Sesi
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    @click="sendDeviceTimerCmd('START', customTimerMinutes)"
+                    :disabled="!liveDevice.connected || !liveDevice.deviceOnline"
+                    class="min-h-[44px] flex-1 px-4 rounded-md bg-emeraldmark text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    Mulai Sesi {{ customTimerMinutes }} Menit
+                  </button>
+                  <button
+                    type="button"
+                    @click="sendDeviceTimerCmd('EXTEND_MIN', 5)"
+                    :disabled="!liveDevice.connected || !liveDevice.deviceOnline || (liveDevice.timerState !== 'RUNNING' && liveDevice.timerState !== 'PAUSED')"
+                    class="min-h-[44px] px-4 rounded-md bg-paper hover:bg-tint text-brand border border-ctrlborder text-xs font-bold disabled:opacity-40"
+                  >
+                    +5 mnt
+                  </button>
+                  <button
+                    type="button"
+                    @click="sendDeviceTimerCmd('STOP_SAVE')"
+                    :disabled="!liveDevice.connected || !liveDevice.deviceOnline || (liveDevice.timerState !== 'RUNNING' && liveDevice.timerState !== 'PAUSED')"
+                    class="min-h-[44px] px-4 rounded-md bg-paper hover:bg-rosemark-soft text-rosemark-ink border border-hairline text-xs font-bold disabled:opacity-40"
+                  >
+                    Selesai &amp; Simpan
+                  </button>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
 
       </div>
@@ -514,6 +645,17 @@
               <label for="add-pin" class="block text-xs font-bold text-ink mb-1">PIN Login Pasien</label>
               <input id="add-pin" type="text" v-model="patientForm.patientPin" required placeholder="123456" class="w-full text-sm font-mono tabular-nums px-3 py-2 min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink placeholder:text-muted/90 transition-colors focus:border-brand focus:ring-1 focus:ring-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" />
             </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
+            <div>
+              <label for="add-duration" class="block text-xs font-bold text-ink mb-1">Durasi Latihan Default (menit)</label>
+              <input id="add-duration" type="number" v-model.number="patientForm.defaultDurationMin" min="5" max="60" class="w-full text-sm tabular-nums px-3 py-2 min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink focus:border-brand focus:ring-1 focus:ring-brand" />
+            </div>
+            <label class="flex items-center gap-2.5 min-h-[44px] pt-4 text-xs font-semibold text-ink cursor-pointer">
+              <input type="checkbox" v-model="assignToDeviceAfterAdd" class="w-4 h-4 accent-brand rounded border-ctrlborder" />
+              <span>Pasang ke Station 01 setelah disimpan</span>
+            </label>
           </div>
 
           <div class="pt-4 flex justify-end gap-2 border-t border-hairline">

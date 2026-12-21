@@ -87,18 +87,51 @@ function dispatchApiAction(action, params) {
 
     // --- Endpoint Perangkat Hardware ESP32 Receiver (pakai SRKIT_API_KEY) ---
     case 'getPatientsLite':
-      var liteList = getPatientsLite(params.limit || 8);
+      var liteList = getPatientsLite(params.limit || 12);
       return {
         success: true,
         data: liteList,
         total: liteList.length
       };
 
+    case 'getDevices': {
+      var authDev = requireWebSession(params);
+      if (!authDev.ok) return authDev.errorResponse;
+      if (isPatientRole(authDev.session.role)) {
+        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat melihat daftar alat.' };
+      }
+      var devices = getAllDevices();
+      return { success: true, data: devices, total: devices.length };
+    }
+
+    case 'assignDevicePatient': {
+      var authAsg = requireWebSession(params);
+      if (!authAsg.ok) return authAsg.errorResponse;
+      if (isPatientRole(authAsg.session.role)) {
+        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat mengatur pasien aktif pada alat.' };
+      }
+      var assignedDev = assignDevicePatient(params, authAsg.session.name);
+      return {
+        success: true,
+        data: assignedDev,
+        message: 'Penugasan alat diperbarui.'
+      };
+    }
+
+    case 'getMqttConfig': {
+      var authMq = requireWebSession(params);
+      if (!authMq.ok) return authMq.errorResponse;
+      return {
+        success: true,
+        data: getMqttConfigForSession(authMq.session)
+      };
+    }
+
     case 'getPatientSummary':
       var sumPid = String(params.patientId || 'PST-001').trim();
       return {
         success: true,
-        data: getPatientDailySummary(sumPid)
+        data: getPatientDailySummary(sumPid, params.date || '', params.dayOffset || 0)
       };
 
     case 'pushSession':
@@ -209,6 +242,58 @@ function dispatchApiAction(action, params) {
         success: true,
         data: createdLog,
         message: 'Rekap latihan harian berhasil disimpan.'
+      };
+    }
+
+    case 'getStaffUsers': {
+      var authSU = requireWebSession(params);
+      if (!authSU.ok) return authSU.errorResponse;
+      if (isPatientRole(authSU.session.role)) {
+        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat melihat daftar akun staf.' };
+      }
+      var staffList = getStaffUsers();
+      return { success: true, data: staffList, total: staffList.length };
+    }
+
+    case 'addStaffUser': {
+      var authSA = requireWebSession(params);
+      if (!authSA.ok) return authSA.errorResponse;
+      if (isPatientRole(authSA.session.role)) {
+        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat menambahkan akun staf.' };
+      }
+      var newStaff = insertStaffUser(params);
+      return {
+        success: true,
+        data: newStaff,
+        message: 'Akun tenaga medis baru berhasil ditambahkan.'
+      };
+    }
+
+    case 'resetStaffPassword': {
+      var authSP = requireWebSession(params);
+      if (!authSP.ok) return authSP.errorResponse;
+      if (isPatientRole(authSP.session.role)) {
+        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat mengubah kata sandi staf.' };
+      }
+      var pwRes = updateStaffPassword(params.id, params.newPassword || params.password);
+      return {
+        success: true,
+        data: pwRes,
+        message: 'Kata sandi akun tenaga medis berhasil diperbarui.'
+      };
+    }
+
+    case 'deleteStaffUser': {
+      var authSD = requireWebSession(params);
+      if (!authSD.ok) return authSD.errorResponse;
+      if (isPatientRole(authSD.session.role)) {
+        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat menghapus akun staf.' };
+      }
+      var delRes = deleteStaffUser(params.id, authSD.session.id);
+      return {
+        success: true,
+        data: delRes,
+        message: 'Akun tenaga medis berhasil dihapus.'
       };
     }
 

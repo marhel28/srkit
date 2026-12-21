@@ -558,6 +558,54 @@ function assignDevicePatient(params, actorName) {
   }
 }
 
+function updateDeviceDuration(params) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var ss = getDb();
+    var sheet = ensureDevicesSheet(ss);
+    var deviceId = String(params.deviceId || 'st-01').trim() || 'st-01';
+    var durationMin = Math.min(60, Math.max(5, Number(params.defaultDurationMin || params.durationMin) || 20));
+    var patientId = String(params.patientId || '').trim();
+
+    var data = sheet.getDataRange().getValues();
+    var headers = data[0];
+    var durCol = headers.indexOf('defaultDurationMin');
+    var rowIdx = -1;
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0]).trim() === deviceId) {
+        rowIdx = i + 1;
+        break;
+      }
+    }
+
+    if (rowIdx === -1) {
+      var pat = patientId ? getPatientById(patientId) : null;
+      sheet.appendRow([
+        deviceId,
+        'Station Rehab 01',
+        pat ? String(pat.id) : (patientId || 'PST-001'),
+        pat ? String(pat.name) : (patientId || 'Pasien'),
+        durationMin,
+        'Station ' + deviceId,
+        new Date().toISOString(),
+        'Aktif'
+      ]);
+    } else if (durCol !== -1) {
+      sheet.getRange(rowIdx, durCol + 1).setValue(durationMin);
+    }
+
+    return {
+      deviceId: deviceId,
+      patientId: patientId,
+      defaultDurationMin: durationMin,
+      updated: true
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function getMqttConfigForSession(sess) {
   var props = PropertiesService.getScriptProperties();
   var deviceId = String(props.getProperty('SRKIT_DEVICE_ID') || 'st-01').trim();

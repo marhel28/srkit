@@ -152,6 +152,14 @@ function dispatchApiAction(action, params) {
           : 'Sesi latihan dari Station berhasil disimpan ke Google Sheets.'
       };
 
+    case 'updateDeviceDuration':
+      var durRes = updateDeviceDuration(params);
+      return {
+        success: true,
+        data: durRes,
+        message: 'Durasi latihan alat diperbarui.'
+      };
+
     // --- Endpoint Portal Web (Wajib sessionToken + RBAC) ---
     case 'getPatients': {
       var auth = requireWebSession(params);

@@ -158,6 +158,7 @@ const app = createApp({
     });
     let unsubMqtt = null;
     let lastNotifiedAssignKey = '';
+    let lastRemoteTargetMin = 0;
 
     const editPatientForm = reactive({
       id: '',
@@ -1110,7 +1111,8 @@ const app = createApp({
           if (!unsubMqtt) {
             unsubMqtt = window.srKitMqtt.subscribe((snap) => {
               Object.assign(liveDevice, snap);
-              if (snap.timerState === 'RUNNING' && snap.targetMin >= 5 && snap.targetMin <= 60) {
+              if (snap.targetMin >= 5 && snap.targetMin <= 60 && snap.targetMin !== lastRemoteTargetMin) {
+                lastRemoteTargetMin = snap.targetMin;
                 customTimerMinutes.value = snap.targetMin;
               }
               if (snap.pendingAssignStatus === 'accepted' || snap.pendingAssignStatus === 'rejected' || snap.pendingAssignStatus === 'timeout') {

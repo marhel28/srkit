@@ -166,6 +166,18 @@ const app = createApp({
     let activeDeviceTodayPatientId = '';
     let lastLiveTimerState = 'IDLE';
     let postDoneRefreshTimer = null;
+    let postDoneRetryTimer = null;
+
+    function clearPostDoneTimers() {
+      if (postDoneRefreshTimer) {
+        clearTimeout(postDoneRefreshTimer);
+        postDoneRefreshTimer = null;
+      }
+      if (postDoneRetryTimer) {
+        clearTimeout(postDoneRetryTimer);
+        postDoneRetryTimer = null;
+      }
+    }
 
     const editPatientForm = reactive({
       id: '',
@@ -1291,14 +1303,35 @@ const app = createApp({
                 }
               }
               if (snap.timerState === 'DONE' && (prevState === 'RUNNING' || prevState === 'PAUSED')) {
-                if (postDoneRefreshTimer) clearTimeout(postDoneRefreshTimer);
-                postDoneRefreshTimer = setTimeout(() => {
-                  if (activeDevicePatient.value && activeDevicePatient.value.id) {
-                    fetchActiveDeviceTodayDuration(activeDevicePatient.value.id);
-                  }
-                  if (selectedPatient.value && activeDevicePatient.value &&
-                      String(selectedPatient.value.id) === String(activeDevicePatient.value.id)) {
-                    refreshSelectedPatientLogs(true);
+                clearPostDoneTimers();
+                const donePid = String(snap.timerPatientId || activeDevicePatient.value?.id || '');
+                const viewingDonePatient = Boolean(
+                  donePid && selectedPatient.value && String(selectedPatient.value.id) === donePid
+                );
+                if (viewingDonePatient) {
+                  showToast('Sesi selesai. Memperbarui riwayat latihan...', 'info', 3000);
+                }
+                const prevLogCount = viewingDonePatient ? dailyLogs.value.length : -1;
+                postDoneRefreshTimer = setTimeout(async () => {
+                  postDoneRefreshTimer = null;
+                  if (viewingDonePatient && selectedPatient.value && String(selectedPatient.value.id) === donePid) {
+                    await refreshSelectedPatientLogs(true);
+                    if (dailyLogs.value.length > prevLogCount) {
+                      showToast('Riwayat sesi terbaru berhasil dimuat.', 'success', 2800);
+                    } else {
+                      // Jaring pengaman bila penulisan ke server masih berjalan (>3,5 detik)
+                      postDoneRetryTimer = setTimeout(async () => {
+                        postDoneRetryTimer = null;
+                        if (selectedPatient.value && String(selectedPatient.value.id) === donePid) {
+                          await refreshSelectedPatientLogs(true);
+                          if (dailyLogs.value.length > prevLogCount) {
+                            showToast('Riwayat sesi terbaru berhasil dimuat.', 'success', 2800);
+                          }
+                        }
+                      }, 5000);
+                    }
+                  } else if (donePid) {
+                    fetchActiveDeviceTodayDuration(donePid);
                   }
                 }, 3500);
               }
@@ -1463,6 +1496,7 @@ const app = createApp({
 
     async function handleLogout(expired = false) {
       clearRefreshTimer();
+      clearPostDoneTimers();
       destroyChart();
       isPatientModalOpen.value = false;
       isAddPatientModalOpen.value = false;
@@ -1502,10 +1536,7 @@ const app = createApp({
       activeDeviceTodayDateIso.value = '';
       activeDeviceTodayPatientId = '';
       lastLiveTimerState = 'IDLE';
-      if (postDoneRefreshTimer) {
-        clearTimeout(postDoneRefreshTimer);
-        postDoneRefreshTimer = null;
-      }
+      clearPostDoneTimers();
       currentUser.value = null;
       currentView.value = 'login';
       loginForm.password = '';
@@ -1565,6 +1596,7 @@ const app = createApp({
       clearRefreshTimer();
       if (isLiveApi.value) {
         modalRefreshTimer = setInterval(() => {
+          if (document.hidden) return;
           const active = isPatientRole.value ? currentView.value === 'patient-portal' : isPatientModalOpen.value;
           if (active && selectedPatient.value) {
             refreshSelectedPatientLogs(true, canvasId);
@@ -2097,6 +2129,7 @@ const app = createApp({
       clearTimeout(chartResizeTimer);
       clearTimeout(chartSwitchTimer);
       clearRefreshTimer();
+      clearPostDoneTimers();
       destroyChart();
       if (unsubMqtt) { unsubMqtt(); unsubMqtt = null; }
       if (window.srKitMqtt) { window.srKitMqtt.disconnect(); }

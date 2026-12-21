@@ -251,7 +251,7 @@
       stroke: Math.max(0, Math.min(2, Number(info.strokeProfile) ?? 1)),
       targetRom: Math.max(10, Math.min(100, Number(info.targetRom) || 85)),
       targetMin: Math.max(5, Math.min(60, Number(info.defaultDurationMin) || 20)),
-      by: String(info.assignedBy || 'Tenaga Medis').slice(0, 24)
+      by: String(info.assignedBy || 'Perawat').slice(0, 24)
     };
     clearAssignTimer();
     state.pendingAssignSeq = seq;

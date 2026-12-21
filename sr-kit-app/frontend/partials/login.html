@@ -46,7 +46,7 @@
                 <span class="w-7 h-7 rounded-md bg-white/15 border border-white/20 flex items-center justify-center shrink-0 mt-0.5">
                   <i class="ph ph-chart-line-up text-base" aria-hidden="true"></i>
                 </span>
-                <span>Pasien memantau target 5 × 10 harian; perawat dan dokter mengevaluasi tren ROM.</span>
+                <span>Pasien memantau target 5 × 10 harian; perawat mengatur alat dan mengevaluasi tren ROM.</span>
               </li>
             </ol>
           </div>
@@ -99,14 +99,14 @@
                 ]"
               >
                 <i class="ph ph-stethoscope text-base" aria-hidden="true"></i>
-                <span>Tenaga Medis</span>
+                <span>Perawat</span>
               </button>
             </div>
 
             <form @submit.prevent="handleLogin" class="space-y-4">
               <div>
                 <label for="login-identifier" class="block text-sm font-semibold text-ink mb-1.5">
-                  {{ loginRoleTab === 'pasien' ? 'ID Pasien atau Email' : 'Email Tenaga Medis' }}
+                  {{ loginRoleTab === 'pasien' ? 'ID Pasien atau Email' : 'Email Perawat' }}
                 </label>
                 <div class="relative">
                   <i :class="['ph absolute left-3 top-1/2 -translate-y-1/2 text-muted text-base pointer-events-none', loginRoleTab === 'pasien' ? 'ph-identification-card' : 'ph-envelope-simple']" aria-hidden="true"></i>
@@ -172,7 +172,7 @@
               >
                 <i :class="['ph text-base', isLoading ? 'ph-spinner-gap animate-spin' : 'ph-sign-in']" aria-hidden="true"></i>
                 <span v-if="isLoading">Memverifikasi...</span>
-                <span v-else>{{ loginRoleTab === 'pasien' ? 'Masuk Portal Pasien' : 'Masuk Konsol Medis' }}</span>
+                <span v-else>{{ loginRoleTab === 'pasien' ? 'Masuk Portal Pasien' : 'Masuk Konsol Perawat' }}</span>
               </button>
             </form>
 

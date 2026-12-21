@@ -8,10 +8,10 @@
             </div>
             <div class="min-w-0">
               <h1 class="text-base sm:text-lg font-bold text-white leading-tight truncate tracking-tight">
-                {{ isPatientRole ? 'Portal Pasien SR Kit' : 'SR Kit Klinis' }}
+                {{ isPatientRole ? 'Portal Pasien SR Kit' : 'SR Kit · Konsol Perawat' }}
               </h1>
               <p class="text-xs text-white/75 truncate">
-                {{ isPatientRole ? 'Pemantauan Latihan Pribadi' : 'Konsol Evaluasi Pasien' }}
+                {{ isPatientRole ? 'Pemantauan Latihan Pribadi' : 'Manajemen Pasien & Alat' }}
               </p>
             </div>
           </div>
@@ -21,12 +21,12 @@
               v-if="!isPatientRole"
               type="button"
               @click="openStaffModal"
-              title="Kelola Akun Tenaga Medis"
-              aria-label="Kelola Akun Tenaga Medis"
+              title="Kelola Akun Perawat"
+              aria-label="Kelola Akun Perawat"
               class="min-h-[44px] min-w-[44px] rounded-md px-2.5 text-white hover:bg-white/10 border border-white/30 flex items-center gap-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <i class="ph ph-users-three text-base" aria-hidden="true"></i>
-              <span class="hidden md:inline">Akun Medis</span>
+              <span class="hidden md:inline">Akun Perawat</span>
             </button>
 
             <div class="flex items-center gap-2.5 pl-2 border-l border-white/25">

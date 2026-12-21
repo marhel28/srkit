@@ -53,15 +53,6 @@ const DEFAULT_LOGS = [];
 const DEMO_USERS = [
   {
     id: 'USR-001',
-    name: 'dr. Farhan Malik, Sp.S',
-    email: 'dokter@srkit.med',
-    password: 'dokter123',
-    role: 'Dokter (Sp.S)',
-    patientId: '',
-    avatar: ''
-  },
-  {
-    id: 'USR-002',
     name: 'Ns. Siti Rahayu, S.Kep',
     email: 'perawat@srkit.med',
     password: 'perawat123',
@@ -70,7 +61,7 @@ const DEMO_USERS = [
     avatar: ''
   },
   {
-    id: 'USR-003',
+    id: 'USR-002',
     name: 'Pasien Uji SR-Kit 01',
     email: 'pasien@srkit.med',
     password: '123456',
@@ -314,6 +305,7 @@ const api = {
       doctorInCharge: patientData.doctorInCharge || 'dr. Farhan Malik, Sp.S',
       exerciseStatus: patientData.exerciseStatus || 'Aktif',
       targetRom: Number(patientData.targetRom) || 85,
+      defaultDurationMin: Math.min(60, Math.max(5, Number(patientData.defaultDurationMin) || 20)),
       createdAt: new Date().toISOString()
     };
 
@@ -371,7 +363,10 @@ const api = {
       strokeCategory: patientData.strokeCategory || list[idx].strokeCategory,
       doctorInCharge: patientData.doctorInCharge || list[idx].doctorInCharge,
       exerciseStatus: patientData.exerciseStatus || list[idx].exerciseStatus,
-      targetRom: Number(patientData.targetRom) || list[idx].targetRom
+      targetRom: Number(patientData.targetRom) || list[idx].targetRom,
+      defaultDurationMin: patientData.defaultDurationMin
+        ? Math.min(60, Math.max(5, Number(patientData.defaultDurationMin)))
+        : (list[idx].defaultDurationMin || 20)
     };
     localStorage.setItem(STORAGE_KEYS.PATIENTS, JSON.stringify(list));
     return list[idx];
@@ -432,7 +427,7 @@ const api = {
       durationMinutes: Number(logData.durationMinutes) || 0,
       romPercentage: Number(logData.romPercentage) || 0,
       notes: logData.notes || '',
-      recordedBy: logData.recordedBy || (user ? user.name : 'Tenaga Medis'),
+      recordedBy: logData.recordedBy || (user ? user.name : 'Perawat'),
       createdAt: new Date().toISOString(),
       peakRomDeg: logData.peakRomDeg ?? '',
       complianceScore: logData.complianceScore ?? '',
@@ -442,7 +437,7 @@ const api = {
       aduksiReps: logData.aduksiReps ?? '',
       rotasiReps: logData.rotasiReps ?? '',
       watchBattery: logData.watchBattery ?? '',
-      source: logData.source || 'Manual Medis'
+      source: logData.source || 'Catatan Perawat'
     };
 
     storedLogs.push(newLog);
@@ -495,7 +490,7 @@ const api = {
   async getStaffUsers() {
     const user = this.getCurrentUser();
     if (user && isPatientRoleStr(user.role)) {
-      throw new Error('Akses ditolak: Hanya tenaga medis yang dapat melihat akun staf.');
+      throw new Error('Akses ditolak: Hanya Perawat yang dapat melihat akun perawat.');
     }
     if (this.isLiveMode()) {
       const res = await this.request('getStaffUsers', 'GET');
@@ -512,20 +507,20 @@ const api = {
       if (/aksi tidak dikenali|unknown action/i.test(rawErr)) {
         throw new Error('Fitur pengelolaan akun sedang menunggu pembaruan layanan oleh administrator.');
       }
-      throw new Error(rawErr || 'Gagal memuat daftar akun tenaga medis. Silakan coba lagi atau hubungi administrator.');
+      throw new Error(rawErr || 'Gagal memuat daftar akun Perawat. Silakan coba lagi atau hubungi administrator.');
     }
     const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
     const base = stored.length ? stored : DEMO_USERS.filter(u => !isPatientRoleStr(u.role));
-    return base.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, createdAt: u.createdAt || '' }));
+    return base.map(u => ({ id: u.id, name: u.name, email: u.email, role: 'Perawat', createdAt: u.createdAt || '' }));
   },
 
   async addStaffUser(staffData) {
     const user = this.getCurrentUser();
     if (user && isPatientRoleStr(user.role)) {
-      throw new Error('Akses ditolak: Hanya tenaga medis yang dapat menambah akun staf.');
+      throw new Error('Akses ditolak: Hanya Perawat yang dapat menambah akun perawat.');
     }
     if (this.isLiveMode()) {
-      const res = await this.request('addStaffUser', 'POST', staffData);
+      const res = await this.request('addStaffUser', 'POST', { ...staffData, role: 'Perawat' });
       if (res && res.authRequired) {
         localStorage.removeItem(STORAGE_KEYS.USER);
         const err = new Error(res.error || 'Sesi berakhir');
@@ -535,7 +530,7 @@ const api = {
       if (res && res.success && res.data) {
         return res.data;
       }
-      throw new Error((res && (res.error || res.message)) || 'Gagal menambahkan akun tenaga medis.');
+      throw new Error((res && (res.error || res.message)) || 'Gagal menambahkan akun Perawat.');
     }
     const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
     const list = stored.length ? [...stored] : DEMO_USERS.filter(u => !isPatientRoleStr(u.role)).map(u => ({ ...u }));
@@ -549,7 +544,7 @@ const api = {
       name: String(staffData.name || '').trim(),
       email,
       password: String(staffData.password || ''),
-      role: staffData.role || 'Perawat',
+      role: 'Perawat',
       patientId: '',
       avatar: '',
       createdAt: new Date().toISOString()
@@ -562,7 +557,7 @@ const api = {
   async resetStaffPassword(userId, newPassword) {
     const user = this.getCurrentUser();
     if (user && isPatientRoleStr(user.role)) {
-      throw new Error('Akses ditolak: Hanya tenaga medis yang dapat mengubah kata sandi staf.');
+      throw new Error('Akses ditolak: Hanya Perawat yang dapat mengubah kata sandi akun perawat.');
     }
     if (this.isLiveMode()) {
       const res = await this.request('resetStaffPassword', 'POST', { id: userId, newPassword });
@@ -587,7 +582,7 @@ const api = {
   async deleteStaffUser(userId) {
     const user = this.getCurrentUser();
     if (user && isPatientRoleStr(user.role)) {
-      throw new Error('Akses ditolak: Hanya tenaga medis yang dapat menghapus akun staf.');
+      throw new Error('Akses ditolak: Hanya Perawat yang dapat menghapus akun perawat.');
     }
     if (user && String(user.id) === String(userId)) {
       throw new Error('Tidak dapat menghapus akun yang sedang Anda gunakan.');
@@ -601,11 +596,11 @@ const api = {
         throw err;
       }
       if (res && res.success) return res.data || { id: userId, deleted: true };
-      throw new Error((res && (res.error || res.message)) || 'Gagal menghapus akun tenaga medis.');
+      throw new Error((res && (res.error || res.message)) || 'Gagal menghapus akun Perawat.');
     }
     const stored = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_STAFF), []);
     const list = stored.length ? [...stored] : DEMO_USERS.filter(u => !isPatientRoleStr(u.role)).map(u => ({ ...u }));
-    if (list.length <= 1) throw new Error('Minimal harus tersisa 1 akun tenaga medis.');
+    if (list.length <= 1) throw new Error('Minimal harus tersisa 1 akun Perawat.');
     const next = list.filter(u => String(u.id) !== String(userId));
     localStorage.setItem(STORAGE_KEYS.DEMO_STAFF, JSON.stringify(next));
     return { id: userId, deleted: true };
@@ -692,7 +687,7 @@ const api = {
       strokeProfile: target.strokeCategory === 'Berat' ? 0 : target.strokeCategory === 'Ringan' ? 2 : 1,
       targetRom: Number(target.targetRom) || 85,
       defaultDurationMin: Math.min(60, Math.max(5, Number(payload.defaultDurationMin) || 20)),
-      assignedBy: (user && user.name) || 'Tenaga Medis',
+      assignedBy: (user && user.name) || 'Perawat',
       assignedAt: new Date().toISOString(),
       status: 'Aktif'
     };

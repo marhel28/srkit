@@ -420,7 +420,7 @@
           <template v-else-if="modalActiveTab === 'evaluate'">
             <div class="bg-paper border border-hairline rounded-lg p-5 no-print">
               <h3 class="text-sm font-bold text-ink mb-1">Tambah Catatan Evaluasi Klinis</h3>
-              <p class="text-xs text-muted mb-4">Catatan manual ini akan diberi label sumber Manual Medis dan terpisah dari data sesi alat otomatis.</p>
+              <p class="text-xs text-muted mb-4">Catatan manual ini akan diberi label sumber Catatan Perawat dan terpisah dari data sesi alat otomatis.</p>
 
               <form @submit.prevent="submitDailyLog" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
@@ -810,10 +810,10 @@
       <div class="bg-paper rounded-lg border border-ctrlborder shadow-2xl w-full max-w-2xl my-auto max-h-[92vh] flex flex-col overflow-hidden modal-enter-active">
         <div class="shrink-0 p-5 bg-brand text-white flex items-center justify-between">
           <div>
-            <h3 id="staff-modal-title" class="text-base font-bold inline-flex items-center gap-2"><i class="ph ph-users-three text-lg" aria-hidden="true"></i><span>Kelola Akun Tenaga Medis</span></h3>
-            <p class="text-xs text-white/75 mt-0.5">Tambahkan perawat, dokter, atau fisioterapis untuk mengakses konsol klinis.</p>
+            <h3 id="staff-modal-title" class="text-base font-bold inline-flex items-center gap-2"><i class="ph ph-users-three text-lg" aria-hidden="true"></i><span>Kelola Akun Perawat</span></h3>
+            <p class="text-xs text-white/75 mt-0.5">Tambahkan atau atur akun Perawat untuk mengelola pasien dan Station.</p>
           </div>
-          <button type="button" @click="closeStaffModal" aria-label="Tutup kelola akun tenaga medis" class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-semibold text-white hover:bg-white/15 inline-flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <button type="button" @click="closeStaffModal" aria-label="Tutup kelola akun perawat" class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-semibold text-white hover:bg-white/15 inline-flex items-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             <i class="ph ph-x text-sm" aria-hidden="true"></i>
             <span>Tutup</span>
           </button>
@@ -841,13 +841,11 @@
                 <input id="staff-email" type="email" v-model="staffForm.email" required placeholder="nama@srkit.med" class="w-full text-sm px-3 min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink placeholder:text-muted/90 transition-colors focus:border-brand focus:ring-1 focus:ring-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" />
               </div>
               <div>
-                <label for="staff-role" class="block text-xs font-semibold text-ink mb-1">Peran</label>
-                <select id="staff-role" v-model="staffForm.role" class="w-full text-sm px-3 min-h-[44px] rounded-md border border-ctrlborder bg-paper text-ink transition-colors focus:border-brand focus:ring-1 focus:ring-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-                  <option value="Perawat">Perawat</option>
-                  <option value="Dokter (Sp.S)">Dokter (Sp.S)</option>
-                  <option value="Fisioterapis">Fisioterapis</option>
-                  <option value="Tenaga Medis">Tenaga Medis</option>
-                </select>
+                <span class="block text-xs font-semibold text-ink mb-1">Peran Akun</span>
+                <div class="w-full px-3 min-h-[44px] rounded-md border border-hairline bg-canvas text-ink text-sm font-semibold flex items-center gap-2">
+                  <i class="ph ph-shield-check text-brand text-base" aria-hidden="true"></i>
+                  <span>Perawat</span>
+                </div>
               </div>
               <div>
                 <label for="staff-password" class="block text-xs font-semibold text-ink mb-1">Kata Sandi (min. 6 karakter)</label>
@@ -905,15 +903,15 @@
 
           <div class="bg-paper border border-hairline rounded-lg overflow-hidden">
             <div class="px-4 py-3 border-b border-hairline bg-canvas flex items-center justify-between gap-2">
-              <h4 class="text-sm font-bold text-ink">Daftar Akun Tenaga Medis</h4>
+              <h4 class="text-sm font-bold text-ink">Daftar Akun Perawat</h4>
               <span class="tabular-nums text-xs font-semibold text-muted">{{ staffUsers.length }} akun</span>
             </div>
 
             <div v-if="isStaffLoading" class="p-6 text-center text-xs text-muted">
-              Memuat daftar akun tenaga medis...
+              Memuat daftar akun Perawat...
             </div>
             <div v-else-if="!staffUsers.length" class="p-6 text-center text-xs text-muted">
-              Belum ada data akun tenaga medis yang termuat.
+              Belum ada data akun Perawat yang termuat.
             </div>
             <div v-else class="overflow-x-auto">
               <table class="w-full text-left text-xs">

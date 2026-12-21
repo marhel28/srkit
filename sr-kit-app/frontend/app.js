@@ -208,8 +208,7 @@ const app = createApp({
         return custom;
       }
       const role = String((entity && entity.role) || roleHint || '').toLowerCase();
-      if (role.includes('dokter')) return 'assets/avatar-doctor.png';
-      if (role.includes('perawat') || role.includes('fisio') || role.includes('medis') || role.includes('staf')) {
+      if (role.includes('perawat') || role.includes('dokter') || role.includes('fisio') || role.includes('medis') || role.includes('staf')) {
         return 'assets/avatar-nurse.png';
       }
       return 'assets/avatar-patient.png';
@@ -1001,11 +1000,7 @@ const app = createApp({
 
     function quickLogin(roleType) {
       loginError.value = '';
-      if (roleType === 'dokter') {
-        loginRoleTab.value = 'medis';
-        loginForm.identifier = 'dokter@srkit.med';
-        loginForm.password = 'dokter123';
-      } else if (roleType === 'perawat') {
+      if (roleType === 'perawat') {
         loginRoleTab.value = 'medis';
         loginForm.identifier = 'perawat@srkit.med';
         loginForm.password = 'perawat123';
@@ -1168,7 +1163,7 @@ const app = createApp({
             strokeProfile: strokeCategoryToProfileNum(patient.strokeCategory),
             targetRom: Number(patient.targetRom) || 85,
             defaultDurationMin: dur,
-            assignedBy: currentUser.value ? currentUser.value.name : 'Tenaga Medis'
+            assignedBy: currentUser.value ? currentUser.value.name : 'Perawat'
           });
           if (seq !== null) {
             showToast(`Permintaan ganti ke ${patient.id} dikirim. Konfirmasi Terima / Tolak di layar Station.`, 'info', 5200);
@@ -1422,9 +1417,9 @@ const app = createApp({
           durationMinutes: Number(logForm.durationMinutes),
           romPercentage: Number(logForm.romPercentage),
           session: logForm.session,
-          notes: logForm.notes || 'Evaluasi klinis tambahan oleh Tenaga Medis',
-          recordedBy: currentUser.value ? currentUser.value.name : 'Tenaga Medis',
-          source: 'Manual Medis'
+          notes: logForm.notes || 'Evaluasi klinis tambahan oleh Perawat',
+          recordedBy: currentUser.value ? currentUser.value.name : 'Perawat',
+          source: 'Catatan Perawat'
         });
 
         dailyLogs.value = await window.srKitApi.getDailyLogs(selectedPatient.value.id);
@@ -1583,7 +1578,7 @@ const app = createApp({
           await handleLogout(true);
           return;
         }
-        staffError.value = err.message || 'Gagal memuat daftar akun tenaga medis.';
+        staffError.value = err.message || 'Gagal memuat daftar akun Perawat.';
       } finally {
         isStaffLoading.value = false;
       }
@@ -1639,7 +1634,7 @@ const app = createApp({
           await handleLogout(true);
           return;
         }
-        staffError.value = err.message || 'Gagal menambahkan akun tenaga medis.';
+        staffError.value = err.message || 'Gagal menambahkan akun Perawat.';
         showToast(staffError.value, 'error');
       } finally {
         isSubmittingStaff.value = false;
@@ -1684,7 +1679,7 @@ const app = createApp({
 
     async function removeStaffUser(user) {
       if (!user || (currentUser.value && String(user.id) === String(currentUser.value.id))) return;
-      if (!window.confirm(`Hapus akun tenaga medis ${user.name} (${user.email})?`)) return;
+      if (!window.confirm(`Hapus akun Perawat ${user.name} (${user.email})?`)) return;
       staffError.value = '';
       try {
         await window.srKitApi.deleteStaffUser(user.id);

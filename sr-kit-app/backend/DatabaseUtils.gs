@@ -7,7 +7,7 @@
  * Tabel:
  * 1. DailyLogs  : Riwayat latihan harian real dari alat SR-KIT & evaluasi
  * 2. Patients   : Data pasien rehabilitasi stroke (default 1 pasien aktif)
- * 3. Users      : Akun Tenaga Medis (Dokter/Perawat) & Pasien (scope patientId)
+ * 3. Users      : Akun Perawat & Pasien (scope patientId)
  */
 
 var DEFAULT_SPREADSHEET_ID = '11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o';
@@ -167,7 +167,7 @@ function initDatabase() {
       patientSheet.getRange(2, 1, seedPatients.length, patientHeaders.length).setValues(seedPatients);
     }
 
-    // 3. Inisialisasi Tabel Users (Dokter/Perawat + Akun Pasien PST-001)
+    // 3. Inisialisasi Tabel Users (2 Role: Perawat + Pasien PST-001)
     var userSheet = getOrCreateSheet(ss, SHEET_NAMES.USERS);
     if (userSheet.getLastRow() === 0) {
       var userHeaders = ['id', 'name', 'email', 'password', 'role', 'avatar', 'createdAt', 'patientId'];
@@ -176,9 +176,8 @@ function initDatabase() {
 
       var nowUsrIso = new Date().toISOString();
       var seedUsers = [
-        ['USR-001', 'dr. Farhan Malik, Sp.S', 'dokter@srkit.med', 'dokter123', 'Dokter (Sp.S)', '', nowUsrIso, ''],
-        ['USR-002', 'Ns. Siti Rahayu, S.Kep', 'perawat@srkit.med', 'perawat123', 'Perawat', '', nowUsrIso, ''],
-        ['USR-003', 'Pasien Uji SR-Kit 01', 'pasien@srkit.med', '123456', 'Pasien', '', nowUsrIso, 'PST-001']
+        ['USR-001', 'Ns. Siti Rahayu, S.Kep', 'perawat@srkit.med', 'perawat123', 'Perawat', '', nowUsrIso, ''],
+        ['USR-002', 'Pasien Uji SR-Kit 01', 'pasien@srkit.med', '123456', 'Pasien', '', nowUsrIso, 'PST-001']
       ];
       userSheet.getRange(2, 1, seedUsers.length, userHeaders.length).setValues(seedUsers);
     }
@@ -243,7 +242,7 @@ function sheetToObjects(sheetName) {
 
 /**
  * ============================================================================
- * FUNGSI AUTH & SESSION TOKEN (RBAC PERAWAT/DOKTER VS PASIEN)
+ * FUNGSI AUTH & SESSION TOKEN (RBAC 2 ROLE: PERAWAT VS PASIEN)
  * ============================================================================
  */
 
@@ -290,11 +289,12 @@ function authenticateUser(identifier, password) {
     var patientIdMatch = u.patientId && String(u.patientId).trim().toLowerCase() === normId;
 
     if ((emailMatch || patientIdMatch) && String(u.password || '') === suppliedPass) {
+      var normRole = String(u.role || '').trim().toLowerCase() === 'pasien' ? 'Pasien' : 'Perawat';
       var userPayload = {
         id: String(u.id || ''),
         name: String(u.name || ''),
         email: String(u.email || ''),
-        role: String(u.role || 'Perawat'),
+        role: normRole,
         avatar: String(u.avatar || ''),
         patientId: String(u.patientId || '').trim()
       };
@@ -307,7 +307,7 @@ function authenticateUser(identifier, password) {
 
 /**
  * ============================================================================
- * FUNGSI CRUD: AKUN TENAGA MEDIS (Sheet Users, non-Pasien)
+ * FUNGSI CRUD: AKUN PERAWAT (Sheet Users, non-Pasien)
  * ============================================================================
  */
 
@@ -321,7 +321,7 @@ function getStaffUsers() {
       id: String(u.id || ''),
       name: String(u.name || ''),
       email: String(u.email || ''),
-      role: String(u.role || 'Perawat'),
+      role: 'Perawat',
       createdAt: String(u.createdAt || '')
     });
   }
@@ -335,13 +335,11 @@ function insertStaffUser(payload) {
     var name = String(payload.name || '').trim();
     var email = String(payload.email || '').trim().toLowerCase();
     var password = String(payload.password || '');
-    var rawRole = String(payload.role || 'Perawat').trim();
-    var allowedRoles = ['Perawat', 'Dokter (Sp.S)', 'Fisioterapis', 'Tenaga Medis'];
-    var role = allowedRoles.indexOf(rawRole) !== -1 ? rawRole : 'Perawat';
+    var role = 'Perawat';
 
-    if (!name) throw new Error('Nama lengkap tenaga medis wajib diisi.');
+    if (!name) throw new Error('Nama lengkap perawat wajib diisi.');
     if (!email || email.indexOf('@') === -1 || email.indexOf('.') === -1) {
-      throw new Error('Format email tenaga medis tidak valid.');
+      throw new Error('Format email perawat tidak valid.');
     }
     if (password.length < 6) {
       throw new Error('Kata sandi minimal 6 karakter.');
@@ -362,7 +360,7 @@ function insertStaffUser(payload) {
       }
     }
 
-    var newId = getNextPrefixedId(SHEET_NAMES.USERS, 'USR', 3);
+    var newId = getNextPrefixedId(userSheet, 'USR-', 0, 3);
     var nowIso = new Date().toISOString();
     userSheet.appendRow([newId, name, email, password, role, '', nowIso, '']);
 
@@ -408,7 +406,7 @@ function updateStaffPassword(userId, newPassword) {
         return { id: targetId, updated: true };
       }
     }
-    throw new Error('Akun tenaga medis tidak ditemukan.');
+    throw new Error('Akun Perawat tidak ditemukan.');
   } finally {
     lock.releaseLock();
   }
@@ -445,10 +443,10 @@ function deleteStaffUser(userId, actorUserId) {
     }
 
     if (targetRow === -1) {
-      throw new Error('Akun tenaga medis tidak ditemukan.');
+      throw new Error('Akun Perawat tidak ditemukan.');
     }
     if (staffCount <= 1) {
-      throw new Error('Minimal harus tersisa 1 akun tenaga medis.');
+      throw new Error('Minimal harus tersisa 1 akun Perawat.');
     }
 
     sheet.deleteRow(targetRow);
@@ -513,7 +511,7 @@ function assignDevicePatient(params, actorName) {
 
     var durationMin = Math.min(60, Math.max(5, Number(params.defaultDurationMin) || 20));
     var nowIso = new Date().toISOString();
-    var assignedBy = String(actorName || params.assignedBy || 'Tenaga Medis').trim();
+    var assignedBy = String(actorName || params.assignedBy || 'Perawat').trim();
 
     var data = sheet.getDataRange().getValues();
     var headers = data[0];
@@ -922,7 +920,7 @@ function insertDailyLog(logData) {
       Number(logData.durationMinutes) || 0,
       Number(logData.romPercentage) || 0,
       logData.notes || '',
-      logData.recordedBy || 'Tenaga Medis',
+      logData.recordedBy || 'Perawat',
       createdIso,
       peakDeg,
       compScore,

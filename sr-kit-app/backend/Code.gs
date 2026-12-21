@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * SR Kit (Stroke Rehabilitation Kit) - Backend API Router
- * Google Apps Script Web App REST API (RBAC: Perawat/Dokter vs Pasien)
+ * Google Apps Script Web App REST API (RBAC: Perawat vs Pasien)
  * ============================================================================
  * Target Spreadsheet: 11gMbrT-6yk8JDL5aVMuRMCxqu7NflFZo9PDQzJX5m6o
  *
@@ -23,8 +23,12 @@ function checkApiKeyAuth(params) {
   return String(supplied) === String(expectedKey);
 }
 
+function normalizeUserRole(role) {
+  return String(role || '').trim().toLowerCase() === 'pasien' ? 'Pasien' : 'Perawat';
+}
+
 function isPatientRole(role) {
-  return String(role || '').trim().toLowerCase() === 'pasien';
+  return normalizeUserRole(role) === 'Pasien';
 }
 
 function requireWebSession(params) {
@@ -44,7 +48,7 @@ function requireWebSession(params) {
 }
 
 /**
- * Router terpadu untuk GET & POST dengan penegakan hak akses Perawat/Dokter vs Pasien
+ * Router terpadu untuk GET & POST dengan penegakan hak akses Perawat vs Pasien
  */
 function dispatchApiAction(action, params) {
   if (action !== 'ping' && !checkApiKeyAuth(params)) {
@@ -68,7 +72,7 @@ function dispatchApiAction(action, params) {
       if (params && params.sessionToken) {
         var initSess = validateSessionToken(params.sessionToken);
         if (initSess && isPatientRole(initSess.role)) {
-          return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat menginisialisasi database.' };
+          return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat menginisialisasi database.' };
         }
       }
       return initDatabase();
@@ -98,7 +102,7 @@ function dispatchApiAction(action, params) {
       var authDev = requireWebSession(params);
       if (!authDev.ok) return authDev.errorResponse;
       if (isPatientRole(authDev.session.role)) {
-        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat melihat daftar alat.' };
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat melihat daftar alat.' };
       }
       var devices = getAllDevices();
       return { success: true, data: devices, total: devices.length };
@@ -108,7 +112,7 @@ function dispatchApiAction(action, params) {
       var authAsg = requireWebSession(params);
       if (!authAsg.ok) return authAsg.errorResponse;
       if (isPatientRole(authAsg.session.role)) {
-        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat mengatur pasien aktif pada alat.' };
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat mengatur pasien aktif pada alat.' };
       }
       var assignedDev = assignDevicePatient(params, authAsg.session.name);
       return {
@@ -198,7 +202,7 @@ function dispatchApiAction(action, params) {
       var authA = requireWebSession(params);
       if (!authA.ok) return authA.errorResponse;
       if (isPatientRole(authA.session.role)) {
-        return { success: false, error: 'Akses ditolak: Hanya Perawat atau Dokter yang dapat mendaftarkan pasien.' };
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat mendaftarkan pasien.' };
       }
       if (!params.name) {
         throw new Error('Nama pasien wajib diisi.');
@@ -215,7 +219,7 @@ function dispatchApiAction(action, params) {
       var authU = requireWebSession(params);
       if (!authU.ok) return authU.errorResponse;
       if (isPatientRole(authU.session.role)) {
-        return { success: false, error: 'Akses ditolak: Hanya Perawat atau Dokter yang dapat mengubah profil pasien.' };
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat mengubah profil pasien.' };
       }
       if (!params.id) {
         throw new Error('Parameter "id" pasien wajib disertakan.');
@@ -232,7 +236,7 @@ function dispatchApiAction(action, params) {
       var authD = requireWebSession(params);
       if (!authD.ok) return authD.errorResponse;
       if (isPatientRole(authD.session.role)) {
-        return { success: false, error: 'Akses ditolak: Rekap klinis hanya dapat ditambahkan oleh alat SR-KIT atau Perawat/Dokter.' };
+        return { success: false, error: 'Akses ditolak: Rekap klinis hanya dapat ditambahkan oleh alat SR-KIT atau Perawat.' };
       }
       if (!params.patientId) {
         throw new Error('ID Pasien wajib disertakan.');
@@ -249,7 +253,7 @@ function dispatchApiAction(action, params) {
       var authSU = requireWebSession(params);
       if (!authSU.ok) return authSU.errorResponse;
       if (isPatientRole(authSU.session.role)) {
-        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat melihat daftar akun staf.' };
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat melihat daftar akun perawat.' };
       }
       var staffList = getStaffUsers();
       return { success: true, data: staffList, total: staffList.length };
@@ -259,13 +263,13 @@ function dispatchApiAction(action, params) {
       var authSA = requireWebSession(params);
       if (!authSA.ok) return authSA.errorResponse;
       if (isPatientRole(authSA.session.role)) {
-        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat menambahkan akun staf.' };
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat menambahkan akun perawat.' };
       }
       var newStaff = insertStaffUser(params);
       return {
         success: true,
         data: newStaff,
-        message: 'Akun tenaga medis baru berhasil ditambahkan.'
+        message: 'Akun Perawat baru berhasil ditambahkan.'
       };
     }
 
@@ -273,13 +277,13 @@ function dispatchApiAction(action, params) {
       var authSP = requireWebSession(params);
       if (!authSP.ok) return authSP.errorResponse;
       if (isPatientRole(authSP.session.role)) {
-        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat mengubah kata sandi staf.' };
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat mengubah kata sandi akun perawat.' };
       }
       var pwRes = updateStaffPassword(params.id, params.newPassword || params.password);
       return {
         success: true,
         data: pwRes,
-        message: 'Kata sandi akun tenaga medis berhasil diperbarui.'
+        message: 'Kata sandi akun Perawat berhasil diperbarui.'
       };
     }
 
@@ -287,13 +291,13 @@ function dispatchApiAction(action, params) {
       var authSD = requireWebSession(params);
       if (!authSD.ok) return authSD.errorResponse;
       if (isPatientRole(authSD.session.role)) {
-        return { success: false, error: 'Akses ditolak: Hanya tenaga medis yang dapat menghapus akun staf.' };
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat menghapus akun perawat.' };
       }
-      var delRes = deleteStaffUser(params.id, authSD.session.id);
+      var delRes = deleteStaffUser(params.id, authSD.session.userId);
       return {
         success: true,
         data: delRes,
-        message: 'Akun tenaga medis berhasil dihapus.'
+        message: 'Akun Perawat berhasil dihapus.'
       };
     }
 

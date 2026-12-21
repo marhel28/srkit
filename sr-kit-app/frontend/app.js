@@ -807,6 +807,7 @@ const app = createApp({
       let lastBattery = null;
       let lastStrokeProfile = '';
       let totalDurationMin = 0;
+      let historicalTargetDurMin = 0;
 
       for (let i = 0; i < dailyLogs.value.length; i++) {
         const log = dailyLogs.value[i];
@@ -822,6 +823,9 @@ const app = createApp({
         if ((Number(hw.peakRomDeg) || 0) > peakRomDeg) peakRomDeg = Number(hw.peakRomDeg) || 0;
         romSum += Number(log.romPercentage) || 0;
         totalDurationMin += Number(log.durationMinutes) || 0;
+        if (hw.targetDurationMin && Number(hw.targetDurationMin) >= 5) {
+          historicalTargetDurMin = Math.min(60, Math.max(5, Number(hw.targetDurationMin)));
+        }
         if (hw.watchBattery !== null && hw.watchBattery !== undefined) {
           lastBattery = hw.watchBattery;
         }
@@ -870,11 +874,16 @@ const app = createApp({
         String(activeDevicePatient.value.id) === String(selectedPatient.value.id)
       );
       const primaryDev = devices.value[0] || null;
-      const targetDurationMin = Math.max(5, Math.min(60, Number(
+      const activeTodayTargetMin = Math.max(5, Math.min(60, Number(
         isDeviceOwner
           ? (primaryDev?.defaultDurationMin || liveDevice.targetMin || customTimerMinutes.value || 5)
           : (selectedPatient.value?.defaultDurationMin || customTimerMinutes.value || 5)
       ) || 5));
+      // Immutable historical target: past dates retain Target:<N>m recorded on that day
+      const isHistoricalTarget = Boolean(!isTodayIso && historicalTargetDurMin >= 5);
+      const targetDurationMin = isTodayIso
+        ? activeTodayTargetMin
+        : (isHistoricalTarget ? historicalTargetDurMin : activeTodayTargetMin);
       const isLiveActiveHere = Boolean(
         isTodayIso &&
         selectedPatient.value &&
@@ -884,6 +893,8 @@ const app = createApp({
       const liveSessionElapSec = isLiveActiveHere ? Math.max(0, Number(liveDevice.elapSec) || 0) : 0;
       const durationSec = Math.round(totalDurationMin * 60) + liveSessionElapSec;
       const durationMin = Math.floor(durationSec / 60);
+      const extraDurationMin = Math.max(0, durationMin - targetDurationMin);
+      const hasExtraDuration = extraDurationMin > 0;
       const durationRemainingSec = Math.max(0, targetDurationMin * 60 - durationSec);
       const durationRemainingMin = Math.ceil(durationRemainingSec / 60);
       const durationPct = Math.min(100, Math.round((durationSec * 100) / (targetDurationMin * 60)));
@@ -892,6 +903,7 @@ const app = createApp({
       return {
         dateIso: targetIso,
         isToday: isTodayIso,
+        isHistoricalTarget,
         targetPerAxis: DAILY_AXIS_TARGET,
         sessionCount,
         completedAxes,
@@ -903,6 +915,8 @@ const app = createApp({
         targetDurationMin,
         durationSec,
         durationMin,
+        extraDurationMin,
+        hasExtraDuration,
         durationRemainingSec,
         durationRemainingMin,
         durationPct,
@@ -970,7 +984,96 @@ const app = createApp({
       return orderedDailyLogs.value.slice(0, visibleLogLimit.value);
     });
 
-    // Print document state. Timestamp is captured per print, not per page load.
+    // Period recap state (Daily / Weekly 7d / Monthly / Custom) + A4 Print state
+    const recapMode = ref('weekly'); // 'daily' | 'weekly' | 'monthly' | 'custom'
+    const recapAnchorDate = ref(todayWibIso);
+    const recapMonth = ref(todayWibIso.slice(0, 7));
+    const recapCustomStart = ref(shiftIsoDate(todayWibIso, -6));
+    const recapCustomEnd = ref(todayWibIso);
+    const printRecapMode = ref('weekly');
+
+    function setRecapMode(mode) {
+      recapMode.value = mode;
+      if (mode === 'daily') {
+        recapAnchorDate.value = selectedDailyDate.value || getTodayWibIso();
+      } else if (mode === 'monthly' && !recapMonth.value) {
+        recapMonth.value = getTodayWibIso().slice(0, 7);
+      }
+    }
+
+    function shiftMonthYm(ym, deltaMonths) {
+      const m = String(ym || getTodayWibIso().slice(0, 7)).match(/^(\d{4})-(\d{2})$/);
+      const y = m ? Number(m[1]) : Number(getTodayWibIso().slice(0, 4));
+      const mo = m ? (Number(m[2]) - 1) : (Number(getTodayWibIso().slice(5, 7)) - 1);
+      const d = new Date(Date.UTC(y, mo + deltaMonths, 1));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    }
+
+    const canStepRecapForward = computed(() => {
+      const today = getTodayWibIso();
+      if (recapMode.value === 'monthly') {
+        return recapMonth.value < today.slice(0, 7);
+      }
+      if (recapMode.value === 'custom') return false;
+      return recapAnchorDate.value < today;
+    });
+
+    function stepRecapPeriod(delta) {
+      const today = getTodayWibIso();
+      if (recapMode.value === 'monthly') {
+        const nextYm = shiftMonthYm(recapMonth.value, delta);
+        if (nextYm <= today.slice(0, 7)) recapMonth.value = nextYm;
+        return;
+      }
+      const stepDays = recapMode.value === 'weekly' ? (delta * 7) : delta;
+      const nextIso = shiftIsoDate(recapAnchorDate.value, stepDays);
+      recapAnchorDate.value = nextIso > today ? today : nextIso;
+    }
+
+    function resetRecapToCurrent() {
+      const today = getTodayWibIso();
+      recapAnchorDate.value = today;
+      recapMonth.value = today.slice(0, 7);
+      recapCustomStart.value = shiftIsoDate(today, -6);
+      recapCustomEnd.value = today;
+    }
+
+    function computeRecapForMode(mode) {
+      const today = getTodayWibIso();
+      const isOwner = Boolean(
+        activeDevicePatient.value &&
+        selectedPatient.value &&
+        String(activeDevicePatient.value.id) === String(selectedPatient.value.id)
+      );
+      const primaryDev = devices.value[0] || null;
+      const activeDur = Math.max(5, Math.min(60, Number(
+        isOwner
+          ? (primaryDev?.defaultDurationMin || liveDevice.targetMin || customTimerMinutes.value || 5)
+          : (selectedPatient.value?.defaultDurationMin || customTimerMinutes.value || 5)
+      ) || 5));
+      const isLiveToday = Boolean(
+        selectedPatient.value &&
+        String(liveDevice.timerPatientId) === String(selectedPatient.value.id) &&
+        (liveDevice.timerState === 'RUNNING' || liveDevice.timerState === 'PAUSED')
+      );
+      const liveExtraMin = isLiveToday ? Math.floor((Number(liveDevice.elapSec) || 0) / 60) : 0;
+      return window.srKitReport.buildPeriodRecap(dailyLogs.value, {
+        mode,
+        anchorIso: mode === 'daily' ? (selectedDailyDate.value || recapAnchorDate.value) : recapAnchorDate.value,
+        todayIso: today,
+        monthYm: recapMonth.value,
+        customStartIso: recapCustomStart.value,
+        customEndIso: recapCustomEnd.value,
+        fallbackTargetMin: Number(selectedPatient.value?.defaultDurationMin) || activeDur,
+        todayTargetMin: activeDur,
+        liveTodayExtraMin: liveExtraMin,
+        parseHw: (log) => window.srKitApi.parseHardwareMetrics(log)
+      });
+    }
+
+    const periodRecap = computed(() => computeRecapForMode(recapMode.value));
+    const printPeriodRecap = computed(() => computeRecapForMode(printRecapMode.value));
+
     const printGeneratedAt = ref('');
     const printDocNumber = computed(() => window.srKitReport.docNumber(selectedPatient.value?.id));
     const printMovementRows = computed(() => window.srKitReport.buildMovementRows(dailyTargetSummary.value.axes));
@@ -986,8 +1089,9 @@ const app = createApp({
       return (diff >= 0 ? '+' : '') + diff + '% dari target';
     });
     const printSessionRows = computed(() => {
+      const filtered = [...(printPeriodRecap.value.periodLogs || [])].reverse();
       return window.srKitReport.buildSessionRows(
-        orderedDailyLogs.value,
+        filtered,
         log => window.srKitApi.parseHardwareMetrics(log),
         formatFullDate,
         formatLocalTime
@@ -2019,25 +2123,33 @@ const app = createApp({
       }
     }
 
-    function printPatientReport() {
+    function printPatientReport(modeOverride = null) {
       if (!selectedPatient.value) {
         showToast('Pilih pasien terlebih dahulu sebelum mencetak ringkasan.', 'warning');
         return;
       }
 
+      const chosenMode = (typeof modeOverride === 'string' && modeOverride)
+        ? modeOverride
+        : (modalActiveTab.value === 'recap' ? recapMode.value : 'weekly');
+      printRecapMode.value = chosenMode;
       printGeneratedAt.value = window.srKitReport.stamp();
 
-      // Chrome prints document.title in its own header, so name the record while the
-      // dialog is open and restore it afterwards.
-      const previousTitle = document.title;
-      document.title = `Laporan ${selectedPatient.value.id} - ${selectedPatient.value.name}`;
-      const restoreTitle = () => {
-        document.title = previousTitle;
-        window.removeEventListener('afterprint', restoreTitle);
-      };
-      window.addEventListener('afterprint', restoreTitle);
+      const modeTagMap = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan', custom: 'Rentang' };
+      const modeTag = modeTagMap[chosenMode] || 'Mingguan';
 
-      window.print();
+      nextTick(() => {
+        const previousTitle = document.title;
+        const endIso = printPeriodRecap.value?.endDateIso || getTodayWibIso();
+        document.title = `Laporan_${modeTag}_${selectedPatient.value.id}_${endIso}`;
+        const restoreTitle = () => {
+          document.title = previousTitle;
+          window.removeEventListener('afterprint', restoreTitle);
+        };
+        window.addEventListener('afterprint', restoreTitle);
+
+        window.print();
+      });
     }
 
     function getActiveModalId() {
@@ -2233,6 +2345,17 @@ const app = createApp({
       setModalTab,
       latestMovementAxes,
       maxAxisReps,
+      recapMode,
+      recapAnchorDate,
+      recapMonth,
+      recapCustomStart,
+      recapCustomEnd,
+      canStepRecapForward,
+      setRecapMode,
+      stepRecapPeriod,
+      resetRecapToCurrent,
+      periodRecap,
+      printPeriodRecap,
       printGeneratedAt,
       printDocNumber,
       printMovementRows,

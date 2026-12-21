@@ -28,7 +28,7 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 w-full md:flex md:w-auto items-center gap-2 shrink-0 no-print">
+            <div class="grid grid-cols-2 sm:grid-cols-3 w-full md:flex md:w-auto items-center gap-2 shrink-0 no-print">
               <button
                 type="button"
                 @click="refreshSelectedPatientLogs(false, 'patientPortalChartCanvas')"
@@ -40,8 +40,16 @@
               </button>
               <button
                 type="button"
-                @click="printPatientReport"
-                class="min-h-[48px] min-w-[48px] rounded-md px-3 sm:px-4 bg-brand hover:bg-brand-deep text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                @click="printPatientReport('weekly')"
+                class="min-h-[48px] min-w-[48px] rounded-md px-3 sm:px-4 bg-paper hover:bg-tint text-brand font-semibold text-sm border border-ctrlborder flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <i class="ph ph-file-pdf text-base" aria-hidden="true"></i>
+                <span>PDF Mingguan</span>
+              </button>
+              <button
+                type="button"
+                @click="printPatientReport('daily')"
+                class="col-span-2 sm:col-span-1 min-h-[48px] min-w-[48px] rounded-md px-3 sm:px-4 bg-brand hover:bg-brand-deep text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <i class="ph ph-printer text-base" aria-hidden="true"></i>
                 <span>Cetak Ringkasan</span>
@@ -372,8 +380,11 @@
                       {{ dailyTargetSummary.durationPct }}%
                     </span>
                   </div>
-                  <p class="tabular-nums text-lg font-extrabold text-ink leading-none">
-                    {{ dailyTargetSummary.durationMin }} <span class="text-xs font-medium text-muted">/ {{ dailyTargetSummary.targetDurationMin }} menit</span>
+                  <p class="tabular-nums text-lg font-extrabold text-ink leading-tight flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span>{{ dailyTargetSummary.durationMin }} <span class="text-xs font-medium text-muted">/ {{ dailyTargetSummary.targetDurationMin }} menit</span></span>
+                    <span v-if="dailyTargetSummary.hasExtraDuration" class="text-xs font-bold px-2 py-0.5 rounded bg-emeraldmark-soft text-emeraldmark border border-emeraldmark/30">
+                      +{{ dailyTargetSummary.extraDurationMin }} mnt tambahan
+                    </span>
                   </p>
                   <div class="w-full h-2.5 rounded-sm bg-paper border border-hairline overflow-hidden" role="progressbar" :aria-valuenow="dailyTargetSummary.durationPct" aria-valuemin="0" aria-valuemax="100" aria-label="Progres durasi latihan harian">
                     <div
@@ -389,7 +400,10 @@
                     ></div>
                   </div>
                   <p class="text-[11px] text-muted tabular-nums">
-                    {{ dailyTargetSummary.durationFulfilled ? 'Target durasi harian tercapai (bisa tambah sesi).' : 'Sisa ' + dailyTargetSummary.durationRemainingMin + ' menit dari timer yang diatur.' }}
+                    <template v-if="dailyTargetSummary.hasExtraDuration">Target {{ dailyTargetSummary.targetDurationMin }} menit tercapai, dengan tambahan +{{ dailyTargetSummary.extraDurationMin }} menit.</template>
+                    <template v-else-if="dailyTargetSummary.durationFulfilled">Tepat memenuhi target {{ dailyTargetSummary.targetDurationMin }} menit.</template>
+                    <template v-else>Sisa {{ dailyTargetSummary.durationRemainingMin }} menit dari target {{ dailyTargetSummary.targetDurationMin }} menit.</template>
+                    <span v-if="dailyTargetSummary.isHistoricalTarget"> (Target historis hari ini)</span>
                   </p>
                 </div>
 

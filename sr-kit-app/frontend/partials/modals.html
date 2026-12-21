@@ -102,6 +102,19 @@
           <button
             type="button"
             role="tab"
+            :aria-selected="modalActiveTab === 'recap'"
+            @click="setModalTab('recap')"
+            :class="[
+              'min-h-[44px] border-b-2 px-4 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+              modalActiveTab === 'recap' ? 'text-brand border-brand' : 'text-muted border-transparent hover:text-ink'
+            ]"
+          >
+            <i class="ph ph-calendar-check text-base" aria-hidden="true"></i>
+            <span>Rekap &amp; PDF</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             :aria-selected="modalActiveTab === 'history'"
             @click="setModalTab('history')"
             :class="[
@@ -213,14 +226,20 @@
                       {{ dailyTargetSummary.durationPct }}%
                     </span>
                   </div>
-                  <p class="tabular-nums text-base font-extrabold text-ink">
-                    {{ dailyTargetSummary.durationMin }} <span class="text-xs font-normal text-muted">/ {{ dailyTargetSummary.targetDurationMin }} mnt</span>
+                  <p class="tabular-nums text-base font-extrabold text-ink flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    <span>{{ dailyTargetSummary.durationMin }} <span class="text-xs font-normal text-muted">/ {{ dailyTargetSummary.targetDurationMin }} mnt</span></span>
+                    <span v-if="dailyTargetSummary.hasExtraDuration" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-emeraldmark-soft text-emeraldmark">
+                      +{{ dailyTargetSummary.extraDurationMin }} mnt tambahan
+                    </span>
                   </p>
                   <div class="w-full h-2 rounded-sm bg-paper border border-hairline overflow-hidden">
                     <div :class="['h-full rounded-sm', dailyTargetSummary.durationFulfilled ? 'bg-emeraldmark' : 'bg-brand']" :style="{ width: dailyTargetSummary.durationSec > 0 ? Math.max(4, dailyTargetSummary.durationPct) + '%' : '0%' }"></div>
                   </div>
                   <p class="text-[11px] text-muted tabular-nums">
-                    {{ dailyTargetSummary.durationFulfilled ? 'Target tercapai' : 'Sisa ' + dailyTargetSummary.durationRemainingMin + ' mnt' }}
+                    <template v-if="dailyTargetSummary.hasExtraDuration">Target {{ dailyTargetSummary.targetDurationMin }}m tercapai +{{ dailyTargetSummary.extraDurationMin }} mnt tambahan</template>
+                    <template v-else-if="dailyTargetSummary.durationFulfilled">Tepat target {{ dailyTargetSummary.targetDurationMin }} mnt</template>
+                    <template v-else>Sisa {{ dailyTargetSummary.durationRemainingMin }} mnt dari target {{ dailyTargetSummary.targetDurationMin }} mnt</template>
+                    <span v-if="dailyTargetSummary.isHistoricalTarget"> · Target tercatat</span>
                   </p>
                 </div>
 
@@ -289,6 +308,190 @@
               </p>
             </div>
             </template>
+          </template>
+
+          <template v-else-if="modalActiveTab === 'recap'">
+            <div class="bg-paper border border-hairline rounded-lg p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-hairline">
+                <div>
+                  <h3 class="text-sm font-bold text-ink">Rekap Periode &amp; Ekspor PDF</h3>
+                  <p class="text-xs text-muted mt-0.5 tabular-nums">
+                    {{ periodRecap.modeLabel }} · {{ periodRecap.rangeLabel }} WIB ({{ periodRecap.summary.totalDays }} hari)
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                  <button
+                    type="button"
+                    @click="printPatientReport('weekly')"
+                    class="min-h-[42px] px-3.5 rounded-md bg-paper hover:bg-tint text-brand border border-ctrlborder text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <i class="ph ph-file-pdf text-sm" aria-hidden="true"></i>
+                    <span>PDF Mingguan</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="printPatientReport(recapMode)"
+                    class="min-h-[42px] px-4 rounded-md bg-brand hover:bg-brand-deep text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <i class="ph ph-printer text-sm" aria-hidden="true"></i>
+                    <span>Cetak / Simpan PDF</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 no-print">
+                <div class="grid grid-cols-2 sm:inline-flex rounded-md border border-ctrlborder p-0.5 bg-tint" role="group" aria-label="Pilih periode rekap">
+                  <button
+                    v-for="opt in [{k:'daily', l:'Hari Tertentu'}, {k:'weekly', l:'Mingguan (7H)'}, {k:'monthly', l:'Bulanan'}, {k:'custom', l:'Rentang'}]"
+                    :key="'rm-' + opt.k"
+                    type="button"
+                    @click="setRecapMode(opt.k)"
+                    :class="[
+                      'min-h-[40px] rounded px-3 text-xs font-semibold transition-colors whitespace-nowrap',
+                      recapMode === opt.k ? 'bg-brand text-white' : 'text-ink hover:bg-paper'
+                    ]"
+                  >
+                    {{ opt.l }}
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <template v-if="recapMode === 'custom'">
+                    <input type="date" v-model="recapCustomStart" :max="todayWibIso" aria-label="Tanggal mulai" class="min-h-[40px] rounded-md border border-ctrlborder bg-paper text-ink text-xs tabular-nums px-2.5" />
+                    <span class="text-xs text-muted">s/d</span>
+                    <input type="date" v-model="recapCustomEnd" :max="todayWibIso" aria-label="Tanggal akhir" class="min-h-[40px] rounded-md border border-ctrlborder bg-paper text-ink text-xs tabular-nums px-2.5" />
+                  </template>
+                  <template v-else>
+                    <button type="button" @click="stepRecapPeriod(-1)" class="min-h-[40px] min-w-[40px] px-2.5 rounded-md border border-ctrlborder bg-paper hover:bg-tint text-ink text-xs font-semibold inline-flex items-center gap-1">
+                      <i class="ph ph-caret-left text-sm" aria-hidden="true"></i>
+                      <span class="hidden sm:inline">Sebelumnya</span>
+                    </button>
+                    <input v-if="recapMode === 'monthly'" type="month" v-model="recapMonth" :max="todayWibIso.slice(0, 7)" aria-label="Pilih bulan rekap" class="min-h-[40px] rounded-md border border-ctrlborder bg-paper text-ink text-xs tabular-nums px-2.5" />
+                    <input v-else type="date" v-model="recapAnchorDate" :max="todayWibIso" aria-label="Tanggal acuan rekap" class="min-h-[40px] rounded-md border border-ctrlborder bg-paper text-ink text-xs tabular-nums px-2.5" />
+                    <button type="button" @click="stepRecapPeriod(1)" :disabled="!canStepRecapForward" class="min-h-[40px] min-w-[40px] px-2.5 rounded-md border border-ctrlborder bg-paper hover:bg-tint text-ink text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40">
+                      <span class="hidden sm:inline">Berikutnya</span>
+                      <i class="ph ph-caret-right text-sm" aria-hidden="true"></i>
+                    </button>
+                    <button v-if="canStepRecapForward" type="button" @click="resetRecapToCurrent" class="min-h-[40px] px-3 rounded-md bg-brand-soft text-brand border border-brand/30 text-xs font-semibold">
+                      Terkini
+                    </button>
+                  </template>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="p-3.5 rounded-md bg-canvas border border-hairline">
+                  <p class="text-xs font-medium text-muted">Konsistensi Hari Latihan</p>
+                  <p class="text-lg tabular-nums font-extrabold text-ink mt-1">
+                    {{ periodRecap.summary.activeDays }} / {{ periodRecap.summary.totalDays }} <span class="text-xs font-semibold text-brand">({{ periodRecap.summary.consistencyPct }}%)</span>
+                  </p>
+                  <p class="text-[11px] text-muted mt-0.5 tabular-nums">{{ periodRecap.summary.totalSessions }} total sesi alat</p>
+                </div>
+
+                <div class="p-3.5 rounded-md bg-canvas border border-hairline">
+                  <p class="text-xs font-medium text-muted">Rata-rata Durasi / Hari Aktif</p>
+                  <p class="text-lg tabular-nums font-extrabold text-ink mt-1">
+                    {{ periodRecap.summary.avgDurationPerActiveDay }} <span class="text-xs font-normal text-muted">/ {{ periodRecap.summary.avgTargetDurationPerActiveDay }} mnt</span>
+                  </p>
+                  <p class="text-[11px] text-muted mt-0.5 tabular-nums">
+                    Kepatuhan {{ periodRecap.summary.avgDurationPct }}%
+                    <span v-if="periodRecap.summary.totalExtraDurationMin > 0" class="text-emeraldmark font-semibold"> · +{{ periodRecap.summary.totalExtraDurationMin }}m tambahan</span>
+                  </p>
+                </div>
+
+                <div class="p-3.5 rounded-md bg-canvas border border-hairline">
+                  <p class="text-xs font-medium text-muted">Rata-rata Gerakan (5×10)</p>
+                  <p class="text-lg tabular-nums font-extrabold text-ink mt-1">
+                    {{ periodRecap.summary.avgRepsPerActiveDay }} <span class="text-xs font-normal text-muted">/ 50 rep</span>
+                  </p>
+                  <p class="text-[11px] text-muted mt-0.5 tabular-nums">
+                    Kepatuhan {{ periodRecap.summary.avgMovementPct }}% · {{ periodRecap.summary.movementMetDays }} hr 5×10 penuh
+                  </p>
+                </div>
+
+                <div class="p-3.5 rounded-md bg-canvas border border-hairline">
+                  <p class="text-xs font-medium text-muted">Rata-rata ROM &amp; Puncak</p>
+                  <p class="text-lg tabular-nums font-extrabold text-brand mt-1">
+                    {{ periodRecap.summary.avgRomPct }}% <span class="text-xs font-semibold text-ink">· {{ periodRecap.summary.peakRomDeg }}°</span>
+                  </p>
+                  <p class="text-[11px] text-muted mt-0.5 tabular-nums">Target durasi tercapai {{ periodRecap.summary.durationMetDays }}/{{ periodRecap.summary.totalDays }} hari</p>
+                </div>
+              </div>
+
+              <div class="border border-hairline rounded-lg overflow-hidden">
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-canvas border-b border-hairline text-muted font-semibold uppercase tracking-wide">
+                      <tr>
+                        <th class="py-2.5 px-3">Tanggal</th>
+                        <th class="py-2.5 px-3 text-right">Sesi</th>
+                        <th class="py-2.5 px-3 text-right">Target (mnt)</th>
+                        <th class="py-2.5 px-3 text-right">Selesai (mnt)</th>
+                        <th class="py-2.5 px-3 text-right">Tambahan</th>
+                        <th class="py-2.5 px-3 text-right">% Durasi</th>
+                        <th class="py-2.5 px-3 text-right">Gerakan /50</th>
+                        <th class="py-2.5 px-3 text-right">% Ger</th>
+                        <th class="py-2.5 px-3 text-right">ROM</th>
+                        <th class="py-2.5 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-hairline text-ink">
+                      <tr v-for="row in periodRecap.rows" :key="'recap-' + row.dateIso" :class="row.isActive ? 'hover:bg-canvas' : 'bg-canvas/40 text-muted'">
+                        <td class="py-2.5 px-3 font-semibold whitespace-nowrap tabular-nums">
+                          {{ row.dayLabel }}
+                          <span v-if="row.isToday" class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand-soft text-brand">Hari Ini</span>
+                        </td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ row.sessionCount }}</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ row.targetDurationMin }} m</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums font-semibold">{{ row.completedDurationMin }} m</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                          <span v-if="row.extraDurationMin > 0" class="font-bold text-emeraldmark">+{{ row.extraDurationMin }} m</span>
+                          <span v-else class="text-muted">-</span>
+                        </td>
+                        <td class="py-2.5 px-3 text-right tabular-nums font-bold" :class="row.durationMet ? 'text-emeraldmark' : (row.durationPct > 0 ? 'text-brand' : 'text-muted')">
+                          {{ row.durationPct }}%
+                        </td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ row.completedReps }}/50</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums font-bold" :class="row.movementMet ? 'text-emeraldmark' : (row.movementPct > 0 ? 'text-brand' : 'text-muted')">
+                          {{ row.movementPct }}%
+                        </td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ row.isActive ? (row.avgRomPct + '%') : '-' }}</td>
+                        <td class="py-2.5 px-3 whitespace-nowrap">
+                          <span
+                            :class="[
+                              'text-[11px] font-semibold px-2 py-0.5 rounded',
+                              row.statusKey === 'done' ? 'bg-emeraldmark-soft text-emeraldmark' :
+                              row.statusKey === 'partial' ? 'bg-brand-soft text-brand' :
+                              row.statusKey === 'progress' ? 'bg-ambermark-soft text-ambermark-ink' :
+                              'bg-tint text-muted'
+                            ]"
+                          >
+                            {{ row.statusLabel }}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                    <tfoot class="bg-canvas border-t-2 border-hairline font-bold text-ink">
+                      <tr>
+                        <td class="py-2.5 px-3">Total / Rata-rata</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ periodRecap.summary.totalSessions }}</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ periodRecap.summary.avgTargetDurationPerActiveDay }} m/hr</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ periodRecap.summary.totalDurationMin }} m ({{ periodRecap.summary.avgDurationPerActiveDay }}/hr)</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums text-emeraldmark">{{ periodRecap.summary.totalExtraDurationMin > 0 ? ('+' + periodRecap.summary.totalExtraDurationMin + ' m') : '-' }}</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums text-brand">{{ periodRecap.summary.avgDurationPct }}%</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ periodRecap.summary.totalReps }} ({{ periodRecap.summary.avgRepsPerActiveDay }}/hr)</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums text-brand">{{ periodRecap.summary.avgMovementPct }}%</td>
+                        <td class="py-2.5 px-3 text-right tabular-nums">{{ periodRecap.summary.avgRomPct }}%</td>
+                        <td class="py-2.5 px-3 tabular-nums">{{ periodRecap.summary.activeDays }}/{{ periodRecap.summary.totalDays }} hr</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+              <p class="text-[11px] text-muted">
+                Catatan: Target durasi tiap tanggal mengikuti target historis yang tercatat saat latihan berlangsung; persentase durasi harian dibatasi 100% agar tambahan menit (+mnt) tidak menutupi hari tanpa latihan pada rata-rata periode.
+              </p>
+            </div>
           </template>
 
           <template v-else-if="modalActiveTab === 'history'">

@@ -231,6 +231,10 @@ const app = createApp({
       if (role.includes('perawat') || role.includes('dokter') || role.includes('fisio') || role.includes('medis') || role.includes('staf')) {
         return 'assets/avatar-nurse.png';
       }
+      const gender = String((entity && entity.gender) || '').trim().toLowerCase();
+      if (gender === 'perempuan' || gender === 'p' || gender === 'female' || gender === 'wanita') {
+        return 'assets/avatar-nurse.png';
+      }
       return 'assets/avatar-patient.png';
     }
 
@@ -1923,10 +1927,10 @@ const app = createApp({
         const updated = await window.srKitApi.updatePatient({ ...editPatientForm });
         const idx = patients.value.findIndex(p => String(p.id) === String(updated.id));
         if (idx !== -1) {
-          patients.value[idx] = updated;
+          patients.value[idx] = { ...patients.value[idx], ...updated };
         }
         if (selectedPatient.value && String(selectedPatient.value.id) === String(updated.id)) {
-          selectedPatient.value = updated;
+          selectedPatient.value = { ...selectedPatient.value, ...updated };
           nextTick(() => renderExerciseChart('exerciseChartCanvas'));
         }
         closeEditPatientModal();
@@ -1939,6 +1943,38 @@ const app = createApp({
         showToast(err.message || 'Gagal memperbarui profil pasien.', 'error');
       } finally {
         isUpdatingPatient.value = false;
+      }
+    }
+
+    async function removePatient(patient) {
+      const target = patient || selectedPatient.value;
+      if (!target || !target.id || isPatientRole.value) return;
+      if (isAssignedPatient(target)) {
+        showToast(`Pasien ${target.id} sedang terpasang di Station. Ganti pasien aktif terlebih dahulu.`, 'warning', 4500);
+        return;
+      }
+      if (!window.confirm(`Hapus pasien ${target.name} (${target.id}) beserta akun login dan seluruh riwayat latihannya? Tindakan ini tidak dapat dibatalkan.`)) {
+        return;
+      }
+      try {
+        await window.srKitApi.deletePatient(target.id);
+        patients.value = patients.value.filter(p => String(p.id) !== String(target.id));
+        if (selectedPatient.value && String(selectedPatient.value.id) === String(target.id)) {
+          closePatientDetail();
+        }
+        if (String(selectedAssignPatientId.value) === String(target.id)) {
+          selectedAssignPatientId.value = activeDevicePatient.value?.id || patients.value[0]?.id || '';
+        }
+        if (window.srKitMqtt && liveDevice.connected) {
+          window.srKitMqtt.sendPatientsRefresh('PATIENT_DELETED');
+        }
+        showToast(`Pasien ${target.id} (${target.name}) dihapus.`, 'info', 4000);
+      } catch (err) {
+        if (err && err.authRequired) {
+          await handleLogout(true);
+          return;
+        }
+        showToast(err.message || 'Gagal menghapus pasien.', 'error', 4800);
       }
     }
 
@@ -2391,6 +2427,7 @@ const app = createApp({
       openEditPatientModal,
       closeEditPatientModal,
       submitEditPatient,
+      removePatient,
       openQrModal,
       closeQrModal,
       copyQrUrl,

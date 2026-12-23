@@ -46,6 +46,16 @@
             </button>
             <button
               type="button"
+              :disabled="isAssignedPatient(selectedPatient)"
+              @click="removePatient(selectedPatient)"
+              :title="isAssignedPatient(selectedPatient) ? 'Pasien sedang aktif di Station' : 'Hapus pasien'"
+              class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-semibold bg-white/10 text-white border border-white/25 hover:bg-rosemark hover:border-rosemark inline-flex items-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-40"
+            >
+              <i class="ph ph-trash text-sm" aria-hidden="true"></i>
+              <span>Hapus</span>
+            </button>
+            <button
+              type="button"
               @click="openQrModal(selectedPatient)"
               class="min-h-[44px] min-w-[44px] rounded-md px-3 text-xs font-semibold bg-white/10 text-white border border-white/25 hover:bg-paper hover:text-ink inline-flex items-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >

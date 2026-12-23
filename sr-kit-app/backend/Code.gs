@@ -258,6 +258,23 @@ function dispatchApiAction(action, params) {
       };
     }
 
+    case 'deletePatient': {
+      var authDelP = requireWebSession(params);
+      if (!authDelP.ok) return authDelP.errorResponse;
+      if (isPatientRole(authDelP.session.role)) {
+        return { success: false, error: 'Akses ditolak: Hanya Perawat yang dapat menghapus pasien.' };
+      }
+      if (!params.id) {
+        throw new Error('Parameter "id" pasien wajib disertakan.');
+      }
+      var deletedPatient = deletePatient(params.id);
+      return {
+        success: true,
+        data: deletedPatient,
+        message: 'Pasien ' + deletedPatient.id + ' berhasil dihapus.'
+      };
+    }
+
     case 'addDailyLog': {
       var authD = requireWebSession(params);
       if (!authD.ok) return authD.errorResponse;

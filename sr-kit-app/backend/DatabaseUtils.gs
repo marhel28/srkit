@@ -788,6 +788,8 @@ function insertPatient(patientData) {
     ];
 
     sheet.appendRow(row);
+    var defaultDurMin = Math.min(60, Math.max(5, Number(patientData.defaultDurationMin) || 5));
+    sheet.getRange(sheet.getLastRow(), ensurePatientsDurationCol(sheet)).setValue(defaultDurMin);
 
     // Otomatis buatkan akun login role Pasien di tab Users untuk ID pasien baru
     var userSheet = ss.getSheetByName(SHEET_NAMES.USERS);
@@ -817,7 +819,7 @@ function insertPatient(patientData) {
       doctorInCharge: row[5],
       exerciseStatus: row[6],
       targetRom: row[7],
-      defaultDurationMin: Math.min(60, Math.max(5, Number(patientData.defaultDurationMin) || 5)),
+      defaultDurationMin: defaultDurMin,
       createdAt: row[8],
       patientEmail: patientEmail,
       patientPin: defaultPin
@@ -853,6 +855,11 @@ function updatePatient(patientData) {
         var targetRom = patientData.targetRom !== undefined ? Number(patientData.targetRom) : Number(values[i][7]);
         var createdAt = values[i][8];
 
+        var durColIdx = values[0].indexOf('defaultDurationMin');
+        var existingDur = (durColIdx !== -1 && Number(values[i][durColIdx]))
+          ? Math.min(60, Math.max(5, Number(values[i][durColIdx])))
+          : 5;
+
         sheet.getRange(rowNum, 2, 1, 7).setValues([[name, age, gender, strokeCategory, doctorInCharge, exerciseStatus, targetRom]]);
         updated = {
           id: targetId,
@@ -863,6 +870,7 @@ function updatePatient(patientData) {
           doctorInCharge: doctorInCharge,
           exerciseStatus: exerciseStatus,
           targetRom: targetRom,
+          defaultDurationMin: existingDur,
           createdAt: createdAt
         };
 
@@ -888,6 +896,91 @@ function updatePatient(patientData) {
       throw new Error('Pasien ' + targetId + ' tidak ditemukan.');
     }
     return updated;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deletePatient(patientId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var targetId = String(patientId || '').trim();
+    if (!targetId) throw new Error('Parameter "id" pasien wajib disertakan.');
+
+    var ss = getDb();
+    var devSheet = ss.getSheetByName(SHEET_NAMES.DEVICES);
+    if (devSheet && devSheet.getLastRow() >= 2) {
+      var dVals = devSheet.getDataRange().getValues();
+      var dHeaders = dVals[0];
+      var dDevCol = dHeaders.indexOf('deviceId');
+      var dPidCol = dHeaders.indexOf('assignedPatientId');
+      if (dPidCol !== -1) {
+        for (var d = 1; d < dVals.length; d++) {
+          if (String(dVals[d][dPidCol] || '').trim() === targetId) {
+            var devName = dDevCol !== -1 ? String(dVals[d][dDevCol] || 'st-01') : 'st-01';
+            throw new Error('Pasien ' + targetId + ' sedang terpasang pada alat ' + devName + '. Ganti pasien aktif terlebih dahulu.');
+          }
+        }
+      }
+    }
+
+    var pSheet = ss.getSheetByName(SHEET_NAMES.PATIENTS);
+    if (!pSheet || pSheet.getLastRow() < 2) {
+      throw new Error('Tabel Patients belum memiliki data.');
+    }
+    var pVals = pSheet.getDataRange().getValues();
+    var pRow = -1;
+    for (var i = 1; i < pVals.length; i++) {
+      if (String(pVals[i][0] || '').trim() === targetId) {
+        pRow = i + 1;
+        break;
+      }
+    }
+    if (pRow === -1) {
+      throw new Error('Pasien ' + targetId + ' tidak ditemukan.');
+    }
+    pSheet.deleteRow(pRow);
+
+    var deletedUsers = 0;
+    var uSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (uSheet && uSheet.getLastRow() >= 2) {
+      var uVals = uSheet.getDataRange().getValues();
+      var uHeaders = uVals[0];
+      var uRoleCol = uHeaders.indexOf('role');
+      var uPidCol = uHeaders.indexOf('patientId');
+      if (uPidCol !== -1) {
+        for (var u = uVals.length - 1; u >= 1; u--) {
+          var isPatRow = uRoleCol === -1 || String(uVals[u][uRoleCol] || '').trim().toLowerCase() === 'pasien';
+          if (isPatRow && String(uVals[u][uPidCol] || '').trim() === targetId) {
+            uSheet.deleteRow(u + 1);
+            deletedUsers++;
+          }
+        }
+      }
+    }
+
+    var deletedLogs = 0;
+    var lSheet = ss.getSheetByName(SHEET_NAMES.DAILY_LOGS);
+    if (lSheet && lSheet.getLastRow() >= 2) {
+      var lVals = lSheet.getDataRange().getValues();
+      var lPidCol = lVals[0].indexOf('patientId');
+      if (lPidCol !== -1) {
+        for (var l = lVals.length - 1; l >= 1; l--) {
+          if (String(lVals[l][lPidCol] || '').trim() === targetId) {
+            lSheet.deleteRow(l + 1);
+            deletedLogs++;
+          }
+        }
+      }
+    }
+
+    return {
+      id: targetId,
+      deleted: true,
+      deletedUsers: deletedUsers,
+      deletedLogs: deletedLogs
+    };
   } finally {
     lock.releaseLock();
   }

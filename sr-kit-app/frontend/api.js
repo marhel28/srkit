@@ -412,6 +412,49 @@ const api = {
     return list[idx];
   },
 
+  async deletePatient(patientId) {
+    const user = this.getCurrentUser();
+    if (user && isPatientRoleStr(user.role)) {
+      throw new Error('Akun pasien tidak diizinkan menghapus pasien.');
+    }
+    const targetId = String(patientId || '').trim();
+    if (!targetId) throw new Error('ID pasien tidak valid.');
+
+    if (this.isLiveMode()) {
+      const res = await this.request('deletePatient', 'POST', { id: targetId });
+      if (res && res.authRequired) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+        const err = new Error(res.error || 'Sesi berakhir');
+        err.authRequired = true;
+        throw err;
+      }
+      if (res && res.success) {
+        return res.data || { id: targetId, deleted: true };
+      }
+      const rawErr = (res && (res.error || res.message)) || '';
+      if (/aksi tidak dikenali|unknown action/i.test(rawErr)) {
+        throw new Error('Layanan hapus pasien menunggu pembaruan deployment administrator.');
+      }
+      throw new Error(rawErr || 'Gagal menghapus pasien.');
+    }
+
+    const devs = safeJsonParse(localStorage.getItem('srkit_mock_devices'), []);
+    const assigned = Array.isArray(devs) ? devs.find(d => String(d.assignedPatientId) === targetId) : null;
+    if (assigned) {
+      throw new Error(`Pasien ${targetId} sedang terpasang pada alat ${assigned.deviceId || 'st-01'}. Ganti pasien aktif terlebih dahulu.`);
+    }
+    const list = safeJsonParse(localStorage.getItem(STORAGE_KEYS.PATIENTS), DEFAULT_PATIENTS);
+    if (!list.some(p => String(p.id) === targetId)) {
+      throw new Error(`Pasien ${targetId} tidak ditemukan.`);
+    }
+    localStorage.setItem(STORAGE_KEYS.PATIENTS, JSON.stringify(list.filter(p => String(p.id) !== targetId)));
+    const extraAuth = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DEMO_PASSWORDS), []);
+    localStorage.setItem(STORAGE_KEYS.DEMO_PASSWORDS, JSON.stringify(extraAuth.filter(u => String(u.patientId) !== targetId)));
+    const logs = safeJsonParse(localStorage.getItem(STORAGE_KEYS.LOGS), []);
+    localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs.filter(l => String(l.patientId) !== targetId)));
+    return { id: targetId, deleted: true };
+  },
+
   async getDailyLogs(patientId) {
     const user = this.getCurrentUser();
     if (user && isPatientRoleStr(user.role) && String(patientId) !== String(user.patientId)) {

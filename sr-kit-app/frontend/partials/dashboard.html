@@ -452,23 +452,44 @@
                   <span class="tabular-nums text-muted">Target {{ patient.targetRom }}%</span>
                 </div>
 
-                <div class="grid grid-cols-3 gap-2 pt-1">
+                <div class="grid grid-cols-4 gap-2 pt-1">
                   <button
                     type="button"
                     @click="openPatientDetail(patient)"
                     class="col-span-2 min-h-[44px] min-w-[44px] rounded-md px-3 py-2 bg-brand hover:bg-brand-deep text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
-                    <span>Buka Detail & Grafik</span>
+                    <span>Detail</span>
                     <i class="ph ph-caret-right text-sm" aria-hidden="true"></i>
                   </button>
                   <button
                     type="button"
                     @click="openQrModal(patient)"
-                    class="min-h-[44px] min-w-[44px] rounded-md px-3 py-2 bg-paper hover:bg-tint text-brand-deep border border-ctrlborder text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    class="min-h-[44px] min-w-[44px] rounded-md px-2 py-2 bg-paper hover:bg-tint text-brand-deep border border-ctrlborder text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     <i class="ph ph-qr-code text-sm" aria-hidden="true"></i>
                     <span>QR</span>
                   </button>
+                  <div class="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      @click="openEditPatientModal(patient)"
+                      :aria-label="'Edit ' + patient.name"
+                      title="Edit profil pasien"
+                      class="min-h-[44px] rounded-md bg-paper hover:bg-tint text-brand border border-ctrlborder inline-flex items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      <i class="ph ph-pencil-simple text-sm" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      type="button"
+                      :disabled="isAssignedPatient(patient)"
+                      @click="removePatient(patient)"
+                      :aria-label="'Hapus ' + patient.name"
+                      :title="isAssignedPatient(patient) ? 'Sedang aktif di Station' : 'Hapus pasien'"
+                      class="min-h-[44px] rounded-md bg-paper hover:bg-rosemark-soft text-rosemark-ink border border-hairline inline-flex items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-35"
+                    >
+                      <i class="ph ph-trash text-sm" aria-hidden="true"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -560,6 +581,25 @@
                         >
                           <i class="ph ph-qr-code text-sm" aria-hidden="true"></i>
                           <span>QR</span>
+                        </button>
+                        <button
+                          type="button"
+                          @click="openEditPatientModal(patient)"
+                          :aria-label="'Edit profil ' + patient.name"
+                          title="Edit profil"
+                          class="min-h-[44px] w-[44px] rounded-md bg-paper hover:bg-tint text-brand border border-ctrlborder inline-flex items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                        >
+                          <i class="ph ph-pencil-simple text-sm" aria-hidden="true"></i>
+                        </button>
+                        <button
+                          type="button"
+                          :disabled="isAssignedPatient(patient)"
+                          @click="removePatient(patient)"
+                          :aria-label="'Hapus pasien ' + patient.name"
+                          :title="isAssignedPatient(patient) ? 'Pasien sedang aktif di Station' : 'Hapus pasien'"
+                          class="min-h-[44px] w-[44px] rounded-md bg-paper hover:bg-rosemark-soft text-rosemark-ink border border-hairline inline-flex items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-35"
+                        >
+                          <i class="ph ph-trash text-sm" aria-hidden="true"></i>
                         </button>
                       </div>
                     </td>
